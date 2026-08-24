@@ -8,6 +8,10 @@ import logging
 from datetime import timedelta
 from pathlib import Path
 
+from earnings_call_analyzer.artifacts import (
+    verify_experiment_manifest,
+    write_experiment_manifest,
+)
 from earnings_call_analyzer.baselines import BaselineConfig, run_baseline_experiment
 from earnings_call_analyzer.calendar import ExchangeSessionCalendar
 from earnings_call_analyzer.controls import load_earnings_surprises
@@ -21,11 +25,25 @@ from earnings_call_analyzer.reference_data import (
     load_corporate_actions,
     load_security_master,
 )
+from earnings_call_analyzer.registry import (
+    audit_experiment_registry,
+    list_experiments,
+    register_experiment,
+)
 from earnings_call_analyzer.splits import TemporalSplitPolicy, load_split_assignments
 from earnings_call_analyzer.storage import (
     atomic_write_json,
     atomic_write_jsonl,
     sha256_file,
+)
+from earnings_call_analyzer.study import (
+    EvidenceTier,
+    PrimaryMetric,
+    create_study_lock,
+    load_study_lock,
+    study_input_hashes,
+    validate_study_alignment,
+    verify_study_context,
 )
 from earnings_call_analyzer.transcripts import canonical_json, load_transcripts
 
@@ -126,20 +144,119 @@ def _audit_reference_data(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_baselines(args: argparse.Namespace) -> int:
-    examples = load_research_examples(args.build_dir)
-    assignments = load_split_assignments(args.assignments)
-    config = BaselineConfig(
+def _baseline_config(args: argparse.Namespace) -> BaselineConfig:
+    return BaselineConfig(
         min_document_frequency=args.min_document_frequency,
         maximum_tfidf_features=args.maximum_tfidf_features,
         bootstrap_resamples=args.bootstrap_resamples,
         random_seed=args.random_seed,
     )
+
+
+def _freeze_study(args: argparse.Namespace) -> int:
+    examples = load_research_examples(args.build_dir)
+    assignments = load_split_assignments(args.assignments)
+    surprises = load_earnings_surprises(args.earnings_surprises)
+    split_counts = validate_study_alignment(examples, assignments, surprises)
+    definitions = {item.definition for item in surprises}
+    dataset_build_id, input_hashes = study_input_hashes(
+        build_dir=args.build_dir,
+        assignments_path=args.assignments,
+        earnings_surprises_path=args.earnings_surprises,
+    )
+    lock = create_study_lock(
+        study_id=args.study_id,
+        evidence_tier=EvidenceTier(args.evidence_tier),
+        primary_metric=PrimaryMetric(args.primary_metric),
+        dataset_build_id=dataset_build_id,
+        input_hashes=input_hashes,
+        split_counts=split_counts,
+        surprise_definition=next(iter(definitions)),
+        baseline_config=_baseline_config(args),
+    )
+    atomic_write_json(args.output, lock)
+    print(f"study_lock={args.output}")
+    print(f"study_lock_sha256={lock['study_lock_sha256']}")
+    print("automated_research_claim_allowed=false")
+    return 0
+
+
+def _verify_study(args: argparse.Namespace) -> int:
+    lock = load_study_lock(args.study_lock)
+    examples = load_research_examples(args.build_dir)
+    assignments = load_split_assignments(args.assignments)
+    surprises = load_earnings_surprises(args.earnings_surprises)
+    validate_study_alignment(examples, assignments, surprises)
+    dataset_build_id, input_hashes = study_input_hashes(
+        build_dir=args.build_dir,
+        assignments_path=args.assignments,
+        earnings_surprises_path=args.earnings_surprises,
+    )
+    verify_study_context(
+        lock,
+        dataset_build_id=dataset_build_id,
+        input_hashes=input_hashes,
+    )
+    print(f"study_lock={args.study_lock}")
+    print(f"study_id={lock['study_id']} verified=true")
+    print("automated_research_claim_allowed=false")
+    return 0
+
+
+def _verify_artifacts(args: argparse.Namespace) -> int:
+    manifest = verify_experiment_manifest(args.manifest)
+    print(f"manifest={args.manifest}")
+    print(f"workflow={manifest['workflow']} verified_artifacts={len(manifest['artifacts'])}")
+    return 0
+
+
+def _register_experiment(args: argparse.Namespace) -> int:
+    result = register_experiment(args.database, args.manifest)
+    print(f"experiment_id={result.experiment_id}")
+    print(f"workflow={result.workflow} inserted={str(result.inserted).lower()}")
+    return 0
+
+
+def _list_experiments(args: argparse.Namespace) -> int:
+    records = list_experiments(args.database, workflow=args.workflow)
+    for record in records:
+        print(canonical_json(record))
+    print(f"experiment_count={len(records)}")
+    return 0
+
+
+def _audit_registry(args: argparse.Namespace) -> int:
+    report = audit_experiment_registry(args.database)
+    print(f"registry={args.database}")
+    print(f"status={report['status']} experiment_count={report['experiment_count']}")
+    return 0
+
+
+def _run_baselines(args: argparse.Namespace) -> int:
+    examples = load_research_examples(args.build_dir)
+    assignments = load_split_assignments(args.assignments)
+    config = _baseline_config(args)
     surprises = (
         load_earnings_surprises(args.earnings_surprises)
         if args.earnings_surprises is not None
         else None
     )
+    study_lock = None
+    if args.study_lock is not None:
+        if args.earnings_surprises is None:
+            raise ValueError("a study lock requires earnings_surprises")
+        study_lock = load_study_lock(args.study_lock)
+        dataset_build_id, input_hashes = study_input_hashes(
+            build_dir=args.build_dir,
+            assignments_path=args.assignments,
+            earnings_surprises_path=args.earnings_surprises,
+        )
+        verify_study_context(
+            study_lock,
+            dataset_build_id=dataset_build_id,
+            input_hashes=input_hashes,
+            baseline_config=config,
+        )
     report, predictions = run_baseline_experiment(
         examples,
         assignments,
@@ -157,13 +274,39 @@ def _run_baselines(args: argparse.Namespace) -> int:
         report["inputs"]["earnings_surprises_sha256"] = sha256_file(
             args.earnings_surprises
         )
+    if args.study_lock is not None:
+        report["inputs"]["study_lock_file_sha256"] = sha256_file(args.study_lock)
+    report["study_governance"] = (
+        {
+            "automated_research_claim_allowed": False,
+            "evidence_tier": study_lock["evidence_tier"],
+            "lock_verified_before_model_fit": True,
+            "reason": "study_lock_is_not_external_preregistration_proof",
+            "study_id": study_lock["study_id"],
+            "study_lock_sha256": study_lock["study_lock_sha256"],
+        }
+        if study_lock is not None
+        else {
+            "automated_research_claim_allowed": False,
+            "lock_verified_before_model_fit": False,
+            "reason": "no_study_lock_supplied",
+        }
+    )
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report_path = args.output_dir / "baseline_report.json"
     prediction_path = args.output_dir / "test_predictions.jsonl"
     atomic_write_json(report_path, report)
     atomic_write_jsonl(prediction_path, predictions)
+    manifest_path = write_experiment_manifest(
+        args.output_dir,
+        workflow="baseline_experiment",
+        artifacts={"predictions": prediction_path, "report": report_path},
+        inputs=report["inputs"],
+        manifest_name="baseline_manifest.json",
+    )
     print(f"report={report_path}")
     print(f"predictions={prediction_path}")
+    print(f"manifest={manifest_path}")
     return 0
 
 
@@ -257,9 +400,24 @@ def _run_event_model(args: argparse.Namespace) -> int:
             "split_assignments_sha256": sha256_file(args.assignments),
         },
     )
+    experiment_manifest = write_experiment_manifest(
+        args.output_dir,
+        workflow="event_model_experiment",
+        artifacts={
+            "feature_mean": args.output_dir / "feature_mean.npy",
+            "feature_scale": args.output_dir / "feature_scale.npy",
+            "model_checkpoint": args.output_dir / "event_model.safetensors",
+            "model_manifest": model_manifest,
+            "predictions": predictions_path,
+            "report": report_path,
+        },
+        inputs=result.report["inputs"],
+        manifest_name="event_model_experiment_manifest.json",
+    )
     print(f"report={report_path}")
     print(f"predictions={predictions_path}")
     print(f"model_manifest={model_manifest}")
+    print(f"experiment_manifest={experiment_manifest}")
     return 0
 
 
@@ -328,9 +486,21 @@ def _run_walk_forward(args: argparse.Namespace) -> int:
     atomic_write_json(report_path, result.report)
     atomic_write_jsonl(prediction_path, result.predictions)
     atomic_write_json(analysis_path, analysis)
+    manifest_path = write_experiment_manifest(
+        args.output_dir,
+        workflow="walk_forward_experiment",
+        artifacts={
+            "error_analysis": analysis_path,
+            "predictions": prediction_path,
+            "report": report_path,
+        },
+        inputs=inputs,
+        manifest_name="walk_forward_manifest.json",
+    )
     print(f"report={report_path}")
     print(f"predictions={prediction_path}")
     print(f"error_analysis={analysis_path}")
+    print(f"manifest={manifest_path}")
     return 0
 
 
@@ -367,8 +537,16 @@ def _run_simulation(args: argparse.Namespace) -> int:
     trades_path = args.output_dir / "simulated_trades.jsonl"
     atomic_write_json(report_path, report)
     atomic_write_jsonl(trades_path, trades)
+    manifest_path = write_experiment_manifest(
+        args.output_dir,
+        workflow="proxy_cost_simulation",
+        artifacts={"report": report_path, "trades": trades_path},
+        inputs=report["inputs"],
+        manifest_name="simulation_manifest.json",
+    )
     print(f"report={report_path}")
     print(f"trades={trades_path}")
+    print(f"manifest={manifest_path}")
     print("economic_claim_allowed=false execution_evidence=proxy_bps")
     return 0
 
@@ -501,6 +679,71 @@ def build_parser() -> argparse.ArgumentParser:
     reference_data.add_argument("--output", type=Path, required=True)
     reference_data.set_defaults(handler=_audit_reference_data)
 
+    freeze_study = subparsers.add_parser(
+        "freeze-study",
+        help="freeze study inputs, baseline choices, and the primary comparison",
+    )
+    freeze_study.add_argument("--study-id", required=True)
+    freeze_study.add_argument("--build-dir", type=Path, required=True)
+    freeze_study.add_argument("--assignments", type=Path, required=True)
+    freeze_study.add_argument("--earnings-surprises", type=Path, required=True)
+    freeze_study.add_argument("--output", type=Path, required=True)
+    freeze_study.add_argument(
+        "--evidence-tier",
+        choices=tuple(item.value for item in EvidenceTier),
+        default=EvidenceTier.SYNTHETIC.value,
+    )
+    freeze_study.add_argument(
+        "--primary-metric",
+        choices=tuple(item.value for item in PrimaryMetric),
+        default=PrimaryMetric.LOG_LOSS.value,
+    )
+    freeze_study.add_argument("--min-document-frequency", type=int, default=2)
+    freeze_study.add_argument("--maximum-tfidf-features", type=int, default=20_000)
+    freeze_study.add_argument("--bootstrap-resamples", type=int, default=500)
+    freeze_study.add_argument("--random-seed", type=int, default=0)
+    freeze_study.set_defaults(handler=_freeze_study)
+
+    verify_study = subparsers.add_parser(
+        "verify-study",
+        help="verify a study lock against current immutable inputs",
+    )
+    verify_study.add_argument("--study-lock", type=Path, required=True)
+    verify_study.add_argument("--build-dir", type=Path, required=True)
+    verify_study.add_argument("--assignments", type=Path, required=True)
+    verify_study.add_argument("--earnings-surprises", type=Path, required=True)
+    verify_study.set_defaults(handler=_verify_study)
+
+    verify_artifacts = subparsers.add_parser(
+        "verify-artifacts",
+        help="verify every output hash in a completed experiment manifest",
+    )
+    verify_artifacts.add_argument("--manifest", type=Path, required=True)
+    verify_artifacts.set_defaults(handler=_verify_artifacts)
+
+    register = subparsers.add_parser(
+        "register-experiment",
+        help="verify and append a completed experiment to a SQLite registry",
+    )
+    register.add_argument("--database", type=Path, required=True)
+    register.add_argument("--manifest", type=Path, required=True)
+    register.set_defaults(handler=_register_experiment)
+
+    list_registered = subparsers.add_parser(
+        "list-experiments",
+        help="list registered experiments with an optional exact workflow filter",
+    )
+    list_registered.add_argument("--database", type=Path, required=True)
+    list_registered.add_argument("--workflow")
+    list_registered.set_defaults(handler=_list_experiments)
+
+    audit_registry = subparsers.add_parser(
+        "audit-experiment-registry",
+        help="re-verify registered manifests, artifacts, and SQL rows",
+    )
+    audit_registry.add_argument("--database", type=Path, required=True)
+    audit_registry.set_defaults(handler=_audit_registry)
+
     baselines = subparsers.add_parser(
         "run-baselines", help="evaluate prior, surprise, lexicon, and TF-IDF baselines"
     )
@@ -508,6 +751,7 @@ def build_parser() -> argparse.ArgumentParser:
     baselines.add_argument("--assignments", type=Path, required=True)
     baselines.add_argument("--output-dir", type=Path, required=True)
     baselines.add_argument("--earnings-surprises", type=Path)
+    baselines.add_argument("--study-lock", type=Path)
     baselines.add_argument("--min-document-frequency", type=int, default=2)
     baselines.add_argument("--maximum-tfidf-features", type=int, default=20_000)
     baselines.add_argument("--bootstrap-resamples", type=int, default=500)

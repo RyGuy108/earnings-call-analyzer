@@ -109,6 +109,37 @@ Every deterministic dataset build records:
 
 Wall-clock build time and current timestamps are intentionally excluded from deterministic manifests.
 
+## Study-lock contract
+
+A baseline study lock freezes the dataset build identifier; SHA-256 hashes of the dataset manifest,
+normalized transcripts, labels, split assignments, and earnings surprises; split counts; surprise
+definition; baseline configuration; reference/candidate pair; and primary metric. The lock contains a
+hash of its canonical body. Execution verifies exact byte and configuration agreement before fitting.
+
+The evidence tier is a declared property, not independently verified by the software. A lock cannot
+prove it predates test inspection and never authorizes an automated research claim.
+
+## Experiment-output manifest
+
+Experiment manifests use safe paths relative to their own directory and record SHA-256 for every
+listed output plus all source-input digests. They are written only after all listed artifacts and act
+as completion markers. Verification checks the canonical manifest-body hash, rejects path traversal,
+and re-hashes every current output. A valid output manifest says the files are complete and unchanged;
+it says nothing about whether the data or research conclusion is valid.
+
+## Experiment-registry contract
+
+The SQLite registry uses the manifest-body SHA-256 as its experiment identifier. Strict normalized
+tables store one experiment row plus its artifact and input rows. Registration occurs only after
+manifest and artifact verification, uses a transaction, is idempotent for identical provenance, and
+rejects conflicting reuse of an experiment identifier. SQL parameters are bound rather than formatted
+from caller input.
+
+Update and delete triggers make the supported registry interface append-only. A registry audit checks
+the stored manifest-file hash, re-runs artifact verification, and compares normalized SQL rows with the
+manifest. This is an operational integrity control, not cryptographic protection against a user with
+permission to replace the entire database or proof that all experiments were registered.
+
 ## Provider artifact contract
 
 Network clients stop at a vendor-neutral adapter boundary. A request declares the data kind, date

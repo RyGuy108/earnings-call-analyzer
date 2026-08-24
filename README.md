@@ -1,5 +1,7 @@
 # Earnings Call Analyzer
 
+[![CI](https://github.com/RyGuy108/earnings-call-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/RyGuy108/earnings-call-analyzer/actions/workflows/ci.yml)
+
 A leakage-aware research pipeline for testing whether earnings-call language helps predict a
 stock's post-call, market-adjusted direction.
 
@@ -11,6 +13,9 @@ stock's post-call, market-adjusted direction.
 - Labels the stock's open-to-close return relative to SPY for the same session.
 - Creates chronological, purged train/validation/test assignments.
 - Evaluates historical-prior, earnings-surprise, financial-lexicon, and TF-IDF baselines.
+- Measures incremental text value with paired company-cluster comparisons and generalization slices.
+- Freezes study inputs, verifies output hashes, and reports train-referenced temporal drift.
+- Catalogs verified runs in append-only SQLite and audits calibration and calendar-time sensitivity.
 - Extracts pinned frozen-FinBERT features and trains a small event-level PyTorch classifier.
 - Runs expanding-window ablations, error analysis, and a gated proxy-cost simulation.
 - Profiles and benchmarks numerically checked batched inference.

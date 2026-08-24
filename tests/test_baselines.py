@@ -8,6 +8,7 @@ import pytest
 from earnings_call_analyzer.baselines import (
     BaselineConfig,
     build_tfidf_model,
+    build_tfidf_surprise_model,
     run_baseline_experiment,
 )
 from earnings_call_analyzer.controls import EarningsSurprise
@@ -81,6 +82,17 @@ def test_baseline_suite_is_temporal_calibrated_and_deterministic() -> None:
     }
     assert first_report["split_counts"] == {"test": 6, "train": 12, "validation": 6}
     assert first_report["test_set_used_for_fitting"] is False
+    calibration = first_report["models"]["tfidf_logistic"]["calibration"]
+    assert calibration["requested_bins"] == 10
+    assert "not_for_recalibration" in calibration["interpretation_policy"]
+    calendar_sensitivity = first_report["models"]["tfidf_logistic"][
+        "calendar_time_cluster_sensitivity"
+    ]
+    assert calendar_sensitivity["assessment_status"].startswith("not_assessable")
+    assert (
+        first_report["company_generalization"]["assessment_status"]
+        == "not_assessable_no_unseen_test_companies"
+    )
     assert len(first_predictions) == 18
 
 
@@ -92,6 +104,17 @@ def test_tfidf_vocabulary_is_fit_on_training_text_only() -> None:
     vocabulary = model.named_steps["features"].vocabulary_
     assert "known" in vocabulary
     assert "futuretoken" not in vocabulary
+
+
+def test_combined_tfidf_vocabulary_is_fit_on_training_text_only() -> None:
+    config = BaselineConfig(min_document_frequency=1, bootstrap_resamples=1)
+    model = build_tfidf_surprise_model(config)
+    training = [["known positive", 1.0], ["known negative", -1.0]]
+    model.fit(training, [1, 0])
+
+    vectorizer = model.named_steps["features"].named_transformers_["text"]
+    assert "known" in vectorizer.vocabulary_
+    assert "futuretoken" not in vectorizer.vocabulary_
 
 
 def test_baselines_reject_stale_split_timestamps() -> None:
@@ -147,12 +170,23 @@ def test_earnings_surprise_control_is_temporal_and_reported_separately() -> None
     )
 
     assert "earnings_surprise_logistic" in report["models"]
+    assert "tfidf_plus_earnings_surprise_logistic" in report["models"]
     assert report["non_text_control"]["enabled"] is True
     assert report["non_text_control"]["standardization_definition"] == "vendor_sue_v1"
     control_predictions = [
         item for item in predictions if item["model"] == "earnings_surprise_logistic"
     ]
     assert len(control_predictions) == 6
+    comparison = report["incremental_text_over_surprise"]
+    assert comparison["reference_model"] == "earnings_surprise_logistic"
+    assert comparison["candidate_model"] == "tfidf_plus_earnings_surprise_logistic"
+    assert (
+        comparison["paired_company_cluster_bootstrap_95"]["difference_definition"]
+        == "candidate_minus_reference_negative_favors_candidate"
+    )
+    assert comparison["paired_calendar_quarter_cluster_bootstrap_95"][
+        "interpretation_policy"
+    ] == "secondary_sensitivity_not_primary_comparison"
 
 
 def test_earnings_surprise_control_rejects_post_transcript_availability() -> None:

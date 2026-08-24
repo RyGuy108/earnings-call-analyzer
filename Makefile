@@ -1,4 +1,4 @@
-.PHONY: check test lint fixture
+.PHONY: build check test lint fixture
 
 check: lint test
 
@@ -7,6 +7,9 @@ test:
 
 lint:
 	python -m ruff check .
+
+build:
+	python -m build --no-isolation
 
 fixture:
 	python -m earnings_call_analyzer.cli label-events \

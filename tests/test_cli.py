@@ -162,3 +162,5 @@ def test_simulation_command_writes_explicit_proxy_report(tmp_path: Path) -> None
     report = json.loads((output_dir / "simulation_report.json").read_text())
     assert report["economic_claim_allowed"] is False
     assert report["execution_evidence"] == "explicit_bps_proxies_without_quote_or_fill_data"
+    manifest = output_dir / "simulation_manifest.json"
+    assert main(["verify-artifacts", "--manifest", str(manifest)]) == 0

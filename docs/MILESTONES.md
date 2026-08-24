@@ -119,9 +119,84 @@
 - [x] Report the control independently from text models.
 - [ ] Evaluate incremental text value on the frozen licensed dataset.
 
+## Phase 13 — incremental text-value comparison
+
+- [x] Add a nested TF-IDF-plus-surprise model with training-only feature fitting.
+- [x] Calibrate surprise-only and combined probabilities on validation only.
+- [x] Compare aligned test losses with paired company-cluster resampling.
+- [x] Define the loss direction explicitly and gate interpretation on licensed frozen data.
+- [ ] Execute the frozen comparison on the selected real dataset exactly once.
+
+## Phase 14 — entity-generalization diagnostics
+
+- [x] Define company familiarity using stable IDs observed in training.
+- [x] Report every model separately for seen-company and unseen-company test events.
+- [x] Record company/event coverage for both slices.
+- [x] Mark an empty unseen-company slice as unassessable.
+- [ ] Design a sufficiently powered cold-start company interval on real data.
+
+## Phase 15 — continuous integration and release checks
+
+- [x] Add read-only GitHub Actions permissions and concurrency cancellation.
+- [x] Test core compatibility on Python 3.11, 3.12, 3.13, and 3.14.
+- [x] Run the complete optional PyTorch/Transformers test stack separately.
+- [x] Gate wheel and source-distribution builds on successful tests.
+- [ ] Push the workflow and verify the first remote run succeeds.
+
+## Phase 16 — deterministic study governance
+
+- [x] Freeze the dataset build, split assignments, control definition, model configuration, and
+  primary comparison in a self-hashed study lock.
+- [x] Verify exact input bytes and configuration before fitting a locked baseline study.
+- [x] Record that an internal lock is not external preregistration proof.
+- [ ] Create the real-data lock before inspecting the licensed test interval.
+
+## Phase 17 — experiment artifact integrity
+
+- [x] Write a completion manifest only after each experiment output set is complete.
+- [x] Hash reports, predictions, analyses, checkpoints, and simulation trades where applicable.
+- [x] Reject manifest tampering, artifact corruption, missing files, and unsafe relative paths.
+- [ ] Archive the final licensed-data manifest outside the working output directory.
+
+## Phase 18 — temporal distribution-shift diagnostics
+
+- [x] Measure transcript-length and availability-lag PSI using training-defined quantile bins.
+- [x] Compare fiscal-quarter and label distributions with categorical total variation.
+- [x] Report unseen-company exposure relative to training.
+- [x] Mark all validation/test shift outputs as diagnostics that cannot drive model selection.
+- [ ] Define any alert thresholds from domain evidence before the final licensed-data run.
+
+## Phase 19 — append-only experiment registry
+
+- [x] Verify a completed output manifest before creating or changing the registry.
+- [x] Normalize experiment, artifact, and input lineage into strict SQLite tables.
+- [x] Make registration idempotent and block row updates/deletes through database triggers.
+- [x] Re-audit manifests, current artifact bytes, and registered SQL child rows.
+- [ ] Back up the licensed-study registry and manifests to controlled immutable storage.
+
+## Phase 20 — probability-calibration diagnostics
+
+- [x] Validate binary outcomes and finite probability bounds centrally.
+- [x] Emit complete fixed-width reliability tables for every evaluated model and slice.
+- [x] Report expected/maximum calibration error and aggregate calibration bias.
+- [x] Mark test-set calibration output as descriptive and ineligible for same-set recalibration.
+- [ ] Predefine corpus-appropriate calibration bins before licensed evaluation.
+
+## Phase 21 — calendar-time dependence sensitivity
+
+- [x] Derive stable UTC calendar-quarter cluster keys from each label start.
+- [x] Report calendar-clustered Brier and log-loss intervals for every baseline model.
+- [x] Recompute the paired text-value loss difference under calendar-quarter resampling.
+- [x] Keep company clustering primary and mark time clustering as secondary sensitivity analysis.
+- [x] Report insufficient calendar coverage instead of returning a degenerate interval.
+- [ ] Ensure the licensed test interval contains enough time clusters for a meaningful sensitivity.
+
 ## Remaining evidence gates
 
 - Select and audit licensed point-in-time transcript and market-data providers.
 - Implement the selected providers behind the checked interfaces.
 - Freeze a real-data evaluation plan before final test use.
+- Preserve the study lock and verified final output manifest outside the experiment directory.
+- Preserve the append-only registry with the final manifests and predeclare calibration/time-cluster
+  reporting choices.
 - Replace execution proxies with quote/fill evidence before any economic claim.

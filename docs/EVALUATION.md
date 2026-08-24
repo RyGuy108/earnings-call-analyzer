@@ -2,12 +2,56 @@
 
 ## Classical controls
 
-The historical prior, earnings-surprise control, lexicon logistic model, and TF-IDF logistic model
-share the same chronological assignments. The surprise control is optional but, when enabled,
-requires one timely record per event and a single documented standardization definition. Its scaler
-and classifier fit on train; sigmoid calibration fits on validation. It is reported separately from
-text models so a text result can be compared with information already present in the earnings
-announcement. Test data is never used to choose or calibrate these models.
+The historical prior, earnings-surprise control, lexicon logistic model, TF-IDF logistic model, and
+combined TF-IDF-plus-surprise model share the same chronological assignments. The surprise control
+is optional but, when enabled, requires one timely record per event and a single documented
+standardization definition. All vocabularies, scalers, and classifiers fit on train; sigmoid
+calibration fits on validation. Test data is never used to choose or calibrate these models.
+
+The primary incremental-text diagnostic compares the combined model against surprise-only. It
+reports candidate-minus-reference changes in log loss and Brier score, with both models evaluated on
+the same company-cluster bootstrap draw. Negative values favor the combined model. The interval is a
+paired uncertainty diagnostic, not an automatic research claim; the dataset, comparison, and test
+policy must be frozen before real-data interpretation.
+
+Every baseline also reports seen-company and unseen-company test slices. A company is seen only if
+its stable company ID appeared in training. If no unseen company reaches the test set, the report
+marks entity generalization as `not_assessable_no_unseen_test_companies` rather than reusing the full
+test result.
+
+## Study lock and temporal shift
+
+`freeze-study` records exact dataset, control, split, model-configuration, comparison, and primary-
+metric hashes. `run-baselines --study-lock ...` verifies those bytes and settings before model fitting.
+The lock is internal governance, not proof of external preregistration, and never enables an automated
+research claim.
+
+Baseline output also compares validation and test with training. Numeric PSI bins for transcript
+length and availability lag are learned only from training. Fiscal-quarter mix, direction balance,
+and unseen-company exposure are reported separately. These values describe deployment risk and data
+coverage; the report forbids using them for model selection, calibration, or threshold tuning.
+
+Every model result includes a complete ten-bin fixed-width reliability table, expected calibration
+error, maximum calibration error, and the difference between mean predicted probability and the
+observed positive rate. Empty bins remain explicit. These are final-set diagnostics; fitting another
+calibrator to the same outcomes is prohibited.
+
+Company-clustered intervals remain primary because repeat calls from one issuer are not independent.
+As a secondary sensitivity, the report resamples UTC calendar quarters to expose dependence on common
+market regimes. The same alternative clustering is applied to the paired combined-versus-surprise
+loss difference. If the interval contains fewer than two calendar quarters, the report marks the
+analysis unassessable rather than presenting a meaningless confidence interval. This is not a
+two-way clustered estimator; it is a separate robustness view.
+
+Baseline, event-model, walk-forward, and simulation commands write a hash manifest after all their
+listed outputs. `verify-artifacts` checks the manifest body, safe relative paths, and current artifact
+bytes. A valid manifest proves internal consistency, not empirical validity.
+
+`register-experiment` accepts only a currently valid manifest and stores normalized experiment,
+artifact, and input rows in SQLite. Identical registration is a no-op; conflicting provenance fails.
+Application-level triggers reject updates/deletes. `audit-experiment-registry` later re-verifies each
+manifest, artifact, and normalized row. The registry improves traceability but does not prove that a
+researcher registered every attempted experiment.
 
 ## Walk-forward contract
 
@@ -71,7 +115,18 @@ earnings-call-analyzer run-baselines \
   --build-dir <dataset-build> \
   --assignments <split-assignments.jsonl> \
   --earnings-surprises <earnings-surprises.jsonl> \
+  --study-lock <study-lock.json> \
   --output-dir outputs/baselines
+
+earnings-call-analyzer verify-artifacts \
+  --manifest outputs/baselines/baseline_manifest.json
+
+earnings-call-analyzer register-experiment \
+  --database outputs/experiments.sqlite3 \
+  --manifest outputs/baselines/baseline_manifest.json
+
+earnings-call-analyzer audit-experiment-registry \
+  --database outputs/experiments.sqlite3
 
 earnings-call-analyzer run-walk-forward \
   --build-dir <dataset-build> \

@@ -9,4 +9,4 @@ from earnings_call_analyzer.domain import (
 
 __all__ = ["LabeledEvent", "MarketBar", "TranscriptEvent", "TranscriptSegment"]
 
-__version__ = "0.6.0"
+__version__ = "0.9.0"

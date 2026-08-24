@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 import sklearn
+from sklearn.compose import ColumnTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
@@ -15,8 +16,16 @@ from sklearn.preprocessing import StandardScaler
 
 from earnings_call_analyzer.controls import EarningsSurprise, align_earnings_surprises
 from earnings_call_analyzer.dataset import ResearchExample
-from earnings_call_analyzer.evaluation import metrics_with_uncertainty
+from earnings_call_analyzer.evaluation import (
+    calendar_cluster_uncertainty,
+    company_generalization_report,
+    metrics_with_uncertainty,
+    paired_calendar_cluster_loss_comparison,
+    paired_loss_comparison,
+    utc_calendar_quarter,
+)
 from earnings_call_analyzer.features import FinancialLexiconTransformer
+from earnings_call_analyzer.shift import temporal_shift_report
 from earnings_call_analyzer.splits import SplitAssignment, SplitName
 
 
@@ -157,6 +166,52 @@ def build_surprise_model(*, random_seed: int = 0) -> Pipeline:
     )
 
 
+def build_tfidf_surprise_model(config: BaselineConfig) -> Pipeline:
+    """Combine training-fitted text features with the aligned surprise control."""
+
+    features = ColumnTransformer(
+        [
+            (
+                "text",
+                TfidfVectorizer(
+                    lowercase=True,
+                    max_features=config.maximum_tfidf_features,
+                    min_df=config.min_document_frequency,
+                    ngram_range=(1, 2),
+                    strip_accents="unicode",
+                    sublinear_tf=True,
+                ),
+                0,
+            ),
+            ("surprise", StandardScaler(), [1]),
+        ]
+    )
+    return Pipeline(
+        [
+            ("features", features),
+            (
+                "classifier",
+                LogisticRegression(
+                    C=1.0,
+                    solver="liblinear",
+                    max_iter=1_000,
+                    random_state=config.random_seed,
+                ),
+            ),
+        ]
+    )
+
+
+def _text_control_matrix(
+    examples: Sequence[ResearchExample],
+    surprises: dict[str, EarningsSurprise],
+) -> np.ndarray:
+    matrix = np.empty((len(examples), 2), dtype=object)
+    matrix[:, 0] = [item.text for item in examples]
+    matrix[:, 1] = [surprises[item.event_id].standardized_surprise for item in examples]
+    return matrix
+
+
 def _require_two_classes(labels: Sequence[int], split: str) -> None:
     if len(set(labels)) != 2:
         raise ValueError(f"{split} labels must contain both classes")
@@ -225,6 +280,7 @@ def run_baseline_experiment(
     validation_text = [item.text for item in validation]
     test_text = [item.text for item in test]
     groups = [item.company_id for item in test]
+    calendar_groups = [utc_calendar_quarter(item.label_started_at) for item in test]
 
     probabilities: dict[str, np.ndarray] = {}
     prior = HistoricalPrior().fit(y_train)
@@ -266,6 +322,20 @@ def run_baseline_experiment(
         probabilities["earnings_surprise_logistic"] = calibrator.predict(
             raw_test_probability
         )
+        combined_model = build_tfidf_surprise_model(config)
+        combined_model.fit(_text_control_matrix(train, surprise_by_id), y_train)
+        validation_probability = combined_model.predict_proba(
+            _text_control_matrix(validation, surprise_by_id)
+        )[:, 1]
+        raw_test_probability = combined_model.predict_proba(
+            _text_control_matrix(test, surprise_by_id)
+        )[:, 1]
+        calibrator = TemporalSigmoidCalibrator(random_seed=config.random_seed).fit(
+            validation_probability, y_validation
+        )
+        probabilities["tfidf_plus_earnings_surprise_logistic"] = calibrator.predict(
+            raw_test_probability
+        )
 
     report_models: dict[str, Any] = {}
     prediction_records: list[dict[str, Any]] = []
@@ -276,6 +346,15 @@ def run_baseline_experiment(
             groups,
             bootstrap_resamples=config.bootstrap_resamples,
             seed=config.random_seed + offset * 10,
+        )
+        report_models[model_name]["calendar_time_cluster_sensitivity"] = (
+            calendar_cluster_uncertainty(
+                y_test,
+                model_probability,
+                calendar_groups,
+                bootstrap_resamples=config.bootstrap_resamples,
+                seed=config.random_seed + 30_000 + offset * 10,
+            )
         )
         for example, probability in zip(test, model_probability, strict=True):
             prediction_records.append(
@@ -297,7 +376,42 @@ def run_baseline_experiment(
             "min_document_frequency": config.min_document_frequency,
             "random_seed": config.random_seed,
         },
+        "company_generalization": company_generalization_report(
+            y_test,
+            probabilities,
+            groups,
+            [item.company_id for item in train],
+            bootstrap_resamples=config.bootstrap_resamples,
+            seed=config.random_seed + 20_000,
+        ),
         "models": report_models,
+        "incremental_text_over_surprise": (
+            {
+                "candidate_model": "tfidf_plus_earnings_surprise_logistic",
+                "evidence_status": "requires_frozen_licensed_data_for_research_claim",
+                "paired_company_cluster_bootstrap_95": paired_loss_comparison(
+                    y_test,
+                    probabilities["earnings_surprise_logistic"],
+                    probabilities["tfidf_plus_earnings_surprise_logistic"],
+                    groups,
+                    bootstrap_resamples=config.bootstrap_resamples,
+                    seed=config.random_seed + 10_000,
+                ),
+                "paired_calendar_quarter_cluster_bootstrap_95": (
+                    paired_calendar_cluster_loss_comparison(
+                        y_test,
+                        probabilities["earnings_surprise_logistic"],
+                        probabilities["tfidf_plus_earnings_surprise_logistic"],
+                        calendar_groups,
+                        bootstrap_resamples=config.bootstrap_resamples,
+                        seed=config.random_seed + 40_000,
+                    )
+                ),
+                "reference_model": "earnings_surprise_logistic",
+            }
+            if surprise_by_id is not None
+            else {"enabled": False}
+        ),
         "non_text_control": (
             {
                 "availability_policy": "available_at_not_after_transcript_feature_cutoff",
@@ -317,6 +431,7 @@ def run_baseline_experiment(
             "validation": len(validation),
         },
         "test_set_used_for_fitting": False,
+        "temporal_distribution_shift": temporal_shift_report(train, validation, test),
     }
     prediction_records.sort(key=lambda item: (item["model"], item["event_id"]))
     return report, tuple(prediction_records)

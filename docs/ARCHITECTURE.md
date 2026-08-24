@@ -29,8 +29,8 @@ provider client ── request fingerprint ── immutable raw artifact + prove
                ┌───────────────────────┬───────────────┼──────────────────┐
                ▼                       ▼               ▼                  ▼
        historical prior         lexicon logit    TF-IDF logit    frozen FinBERT
-               ▲                                                     │
- timely earnings surprise ── surprise logit                  event-level features
+               ▲                                      │              │
+ timely earnings surprise ── surprise logit ── TF-IDF + surprise    event-level features
                                                                      │
                                                              small PyTorch MLP
                └──────────────────────────────┬──────────────────────┘
@@ -39,9 +39,17 @@ provider client ── request fingerprint ── immutable raw artifact + prove
                                               │
                                predictions + uncertainty intervals
                                               │
+                         train-referenced shift diagnostics
+                                              │
                               ┌───────────────┴────────────────┐
                               ▼                                ▼
                        slice/error analysis          gated proxy-cost simulation
+                              └───────────────┬────────────────┘
+                                              ▼
+                                  verified output manifests
+                                              │
+                                              ▼
+                                 append-only SQLite registry
 ```
 
 Synthetic fixtures exercise the same contracts expected of future provider adapters. Their outputs
@@ -63,7 +71,11 @@ verify software behavior only and are not reported as empirical evidence.
 | `splits.py` | Explicit chronological boundaries, grouping, embargoes, and purging |
 | `features.py` | Interpretable reference financial-language features |
 | `baselines.py` | Prior, surprise, lexicon-logistic, and TF-IDF-logistic experiments |
-| `evaluation.py` | Calibration metrics and clustered bootstrap uncertainty |
+| `evaluation.py` | Metrics, paired cluster comparisons, and entity-generalization slices |
+| `shift.py` | Train-referenced numeric, categorical, and company-novelty drift diagnostics |
+| `study.py` | Self-hashed study locks and pre-fit input/configuration verification |
+| `artifacts.py` | Experiment completion manifests and artifact-integrity verification |
+| `registry.py` | Normalized append-only SQLite catalog and full lineage re-auditing |
 | `ml/chunking.py` | Deterministic overlapping token windows and aggregation weights |
 | `ml/finbert.py` | Pinned, inference-only FinBERT adapter |
 | `ml/feature_store.py` | Content-addressed frozen arrays and integrity checks |
@@ -90,6 +102,24 @@ Provider adapters return raw bytes rather than domain objects. Security identity
 effective time and known time. Optional earnings surprises must cover every event and precede its
 feature cutoff; their scaler and classifier are fit on training data only.
 
+Incremental text evaluation compares a combined text-plus-surprise model against surprise-only using
+the same company resamples for both losses. Generalization diagnostics separate test events from
+companies observed during training and genuinely unseen companies; an empty unseen slice is reported
+as unassessable.
+
+A study lock freezes exact inputs and baseline choices before a locked fit, but explicitly does not
+claim to prove when or by whom it was created. Shift bins come only from training; validation/test
+shift measurements are descriptive and cannot be used for model selection, calibration, or threshold
+tuning. Each experiment writes its output manifest last, making the manifest a completion marker whose
+listed hashes can be checked independently. Only verified manifests enter the SQLite registry. Registry
+tables normalize experiment, artifact, and input hashes; triggers block updates and deletes through the
+application database, and a later audit rechecks both SQL rows and current files.
+
+Fixed probability bins are declared in code before evaluation outcomes are summarized. Reliability
+tables are descriptive and never refit a calibrator on the same evaluation set. Company clustering
+remains the primary uncertainty design; UTC calendar-quarter clustering is an alternative sensitivity
+to common-time shocks and is withheld when fewer than two time clusters are present.
+
 ## Failure model
 
 - Schema violations fail fast with the record and field identified.
@@ -97,6 +127,11 @@ feature cutoff; their scaler and classifier are fit on training data only.
 - Missing eligible prices reject an individual event and appear in the audit.
 - Files are written to a temporary sibling and atomically replaced after success.
 - Existing content-addressed raw artifacts are verified before reuse.
+- Study execution fails before fitting if a locked input or baseline setting differs.
+- Experiment verification fails on manifest tampering, missing outputs, path traversal, or changed
+  artifact bytes.
+- Registry registration fails before database creation if artifact verification fails; later mutation
+  attempts fail through append-only triggers.
 - Secrets are accepted only through future environment/configuration boundaries and never written to
   manifests or source URIs.
 
