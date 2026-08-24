@@ -1,0 +1,150 @@
+# Data Contract
+
+The pipeline treats timestamps and provenance as correctness-critical data. A record that cannot
+satisfy this contract is rejected or quarantined; it is never silently repaired.
+
+## Transcript event schema
+
+The initial interchange format is UTF-8 JSON Lines with one complete event per line.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `schema_version` | string | yes | Exact schema version, initially `1` |
+| `event_id` | string | yes | Stable identifier for one company, fiscal period, and call revision |
+| `company_id` | string | yes | Stable identifier independent of ticker changes; CIK is preferred for U.S. issuers |
+| `ticker` | string | yes | Uppercase primary-market ticker as of the event |
+| `fiscal_year` | integer | yes | Fiscal year discussed on the call |
+| `fiscal_quarter` | integer | yes | Integer 1 through 4 |
+| `call_started_at` | timestamp | yes | Timezone-aware call start |
+| `call_ended_at` | timestamp | yes | Timezone-aware call end |
+| `available_at` | timestamp | yes | Earliest defensible time the complete represented text was usable |
+| `retrieved_at` | timestamp | yes | Time this exact revision was retrieved |
+| `source` | string | yes | Vendor or publisher name |
+| `source_uri` | string | yes | Source locator; secrets and API keys are forbidden |
+| `license` | string | yes | License or internal usage-rights identifier |
+| `revision` | string | yes | Vendor revision identifier or content hash |
+| `segments` | array | yes | Ordered, non-empty speaker segments |
+
+Every segment has:
+
+| Field | Allowed values / rule |
+| --- | --- |
+| `speaker` | Non-empty display name or stable placeholder |
+| `role` | `management`, `analyst`, `operator`, or `unknown` |
+| `section` | `prepared_remarks`, `qa`, or `unknown` |
+| `text` | Non-empty transcript text |
+
+### Transcript invariants
+
+- All timestamps are timezone-aware and normalized to UTC internally.
+- `call_started_at <= call_ended_at <= available_at <= retrieved_at`.
+- `event_id` is unique within a build.
+- Tickers are uppercase; company identity must not rely on ticker alone.
+- Segment order is semantically meaningful and must be preserved.
+- The raw source byte stream is archived by SHA-256 before normalization.
+- A revised transcript is a distinct source artifact and may not overwrite prior raw bytes.
+- Full transcript text and credentials are not committed to Git unless redistribution is permitted.
+
+## Market-bar schema
+
+The first interchange format is UTF-8 CSV.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `symbol` | string | Uppercase security or benchmark symbol |
+| `session_date` | ISO date | Exchange session represented by the row |
+| `open_at` | timestamp | Timezone-aware regular-session open |
+| `close_at` | timestamp | Timezone-aware regular-session close |
+| `adjusted_open` | positive float | Open adjusted on the same basis as `adjusted_close` |
+| `adjusted_close` | positive float | Close adjusted on the same basis as `adjusted_open` |
+
+### Market invariants
+
+- `(symbol, session_date)` is unique.
+- `open_at < close_at` and both timestamps agree with `session_date` in exchange-local time.
+- Prices are finite and strictly positive.
+- Open and close must use a consistent split/dividend adjustment convention.
+- Missing bars are explicit. The pipeline does not forward-fill event prices.
+- The stock and benchmark label bars must refer to the same session.
+
+## Point-in-time label contract
+
+The eligible session is the earliest stock session for which `open_at >= available_at`. This rule
+means a transcript published after a session opens cannot be traded at that session's open.
+
+The benchmark must have a bar for the same session. If no eligible stock bar or matching benchmark
+bar exists, the event is rejected from the labeled dataset with a machine-readable reason.
+
+An authoritative exchange calendar determines the target session and validates regular-session open
+and close timestamps, including holidays and early closes. The label record stores
+`label_started_at` for the exact eligible open and `label_ended_at` for the close, so overlapping
+positions can be detected and split logic can purge outcomes that cross later research intervals.
+
+The labeled-event output contains identifiers, timestamps, source hashes, returns, and the label.
+Transcript text remains in the normalized transcript artifact and is joined by `event_id` so labels
+can be reviewed without unnecessarily copying licensed text.
+
+## Split contract for later phases
+
+- The unit of splitting is `event_id`, never a segment or token chunk.
+- Folds are ordered by `available_at`.
+- Validation and test boundaries are explicit timezone-aware timestamps recorded in a manifest.
+- Events whose labels overlap a later fold or its embargo are assigned `purged`.
+- Training features, vocabularies, scalers, and calibrators are fit within the training fold.
+- Label horizons overlapping a later fold are purged.
+- A company's earlier events may appear in training for a later event, matching the real information
+  set, but company/ticker memorization must be tested through ablation.
+- The final test interval and primary metric are frozen before test evaluation.
+
+## Artifact manifest
+
+Every deterministic dataset build records:
+
+- Pipeline and schema versions.
+- SHA-256 of each input byte stream.
+- SHA-256 of each normalized output.
+- Input, valid, labeled, and rejected event counts.
+- Benchmark symbol and label definition.
+- Per-reason rejection counts.
+
+Wall-clock build time and current timestamps are intentionally excluded from deterministic manifests.
+
+## Provider artifact contract
+
+Network clients stop at a vendor-neutral adapter boundary. A request declares the data kind, date
+interval, sorted symbol set, and timezone-aware `as_of` cutoff; its canonical form is hashed. The
+returned artifact must repeat that request fingerprint and provide exact raw bytes, retrieval time,
+license identifier, media type, and a credential-free source URI. Staging verifies the fingerprint,
+archives bytes by SHA-256, and writes a deterministic provenance sidecar.
+
+Provider adapters do not construct labels or research examples. Their staged files must still pass
+the normal transcript, market, reference-data, or control parser.
+
+## Security-master contract
+
+Security-master JSON Lines records contain `security_id`, `company_id`, `ticker`,
+`exchange_calendar`, `security_type`, half-open `effective_from`/`effective_to` dates,
+`available_at`, `source`, and `revision`. Resolution requires:
+
+- the record was effective on the event date;
+- the record itself was known by the transcript cutoff;
+- the stable company ID and event ticker agree; and
+- the security type is `common_stock` for the primary universe.
+
+Revisions may share an effective interval, but distinct intervals for one security may not overlap.
+The latest revision known at the event cutoff is selected. The audit never silently replaces an
+event ticker.
+
+Corporate-action JSON Lines records identify splits, cash dividends, symbol changes, or delistings
+by stable `security_id`. Type-specific fields are strict: splits require a positive factor, cash
+dividends require a positive amount, and symbol changes require distinct old/new tickers. These
+records audit coverage only; prices must already use the adjustment convention in the market-bar
+contract, preventing accidental double adjustment.
+
+## Earnings-surprise control contract
+
+Each JSON Lines row contains one `event_id`, matching `company_id`, timezone-aware `available_at`,
+finite `standardized_surprise`, a precise `definition`, source/revision provenance, and optional
+actual EPS, consensus EPS, and estimate count. All modeling events must have exactly one record using
+the same definition, and every record must be available no later than the transcript feature cutoff.
+The control experiment performs no imputation.

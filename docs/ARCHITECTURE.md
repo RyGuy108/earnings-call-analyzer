@@ -1,0 +1,109 @@
+# Architecture
+
+## Design principles
+
+1. Timing correctness is part of the domain model, not a notebook convention.
+2. Raw provider bytes are immutable and content-addressed.
+3. Normalization and labeling are deterministic functions of versioned inputs.
+4. Transcript text, labels, modeling, and economic simulation remain separate.
+5. Provider-specific code stops at an adapter boundary.
+6. Optimization begins only after profiling a correct reference pipeline.
+
+## Current pipeline
+
+```text
+provider client ── request fingerprint ── immutable raw artifact + provenance sidecar
+                                              │
+                                    strict contract parsers
+                                              │
+             ┌────────────────────────────────┼───────────────────────────┐
+             ▼                                ▼                           ▼
+ transcript JSONL                       market-bar CSV         security master + actions
+             │                                │                           │
+             └──── normalized text ── eligible-session labels      coverage audit
+                                      │                                  │
+                                      └──────── real-data evidence gate ─┘
+                                                       │
+                                               grouped + purged splits
+                                                       │
+               ┌───────────────────────┬───────────────┼──────────────────┐
+               ▼                       ▼               ▼                  ▼
+       historical prior         lexicon logit    TF-IDF logit    frozen FinBERT
+               ▲                                                     │
+ timely earnings surprise ── surprise logit                  event-level features
+                                                                     │
+                                                             small PyTorch MLP
+               └──────────────────────────────┬──────────────────────┘
+                                              ▼
+                                validation-only calibration
+                                              │
+                               predictions + uncertainty intervals
+                                              │
+                              ┌───────────────┴────────────────┐
+                              ▼                                ▼
+                       slice/error analysis          gated proxy-cost simulation
+```
+
+Synthetic fixtures exercise the same contracts expected of future provider adapters. Their outputs
+verify software behavior only and are not reported as empirical evidence.
+
+## Module responsibilities
+
+| Module | Responsibility |
+| --- | --- |
+| `domain.py` | Immutable domain records and invariants |
+| `calendar.py` | Authoritative exchange sessions, holidays, and early closes |
+| `transcripts.py` | JSONL parsing and transcript normalization |
+| `market_data.py` | CSV parsing and unique market-bar index |
+| `providers.py` | Vendor-neutral requests and immutable raw-response staging |
+| `reference_data.py` | Effective/known-time security resolution and action coverage audits |
+| `controls.py` | Strict, event-aligned, availability-checked non-text controls |
+| `labels.py` | Point-in-time session selection and reference label calculation |
+| `dataset.py` | Checked transcript/label joins and research coverage audits |
+| `splits.py` | Explicit chronological boundaries, grouping, embargoes, and purging |
+| `features.py` | Interpretable reference financial-language features |
+| `baselines.py` | Prior, surprise, lexicon-logistic, and TF-IDF-logistic experiments |
+| `evaluation.py` | Calibration metrics and clustered bootstrap uncertainty |
+| `ml/chunking.py` | Deterministic overlapping token windows and aggregation weights |
+| `ml/finbert.py` | Pinned, inference-only FinBERT adapter |
+| `ml/feature_store.py` | Content-addressed frozen arrays and integrity checks |
+| `ml/model.py` | Train-only standardization, small PyTorch MLP, and safe checkpoints |
+| `ml/experiment.py` | Temporal model fitting, validation calibration, and test reporting |
+| `ml/walk_forward.py` | Explicit expanding folds, ablations, and out-of-fold aggregation |
+| `error_analysis.py` | Text-free confidence errors and deterministic slice summaries |
+| `simulation.py` | Frozen-prediction proxy costs, overlapping positions, and risk limits |
+| `benchmarking.py` | Alternating before/after latency measurement and numerical parity gates |
+| `storage.py` | Hashing, atomic deterministic writes, and raw artifact archival |
+| `pipeline.py` | Orchestration, rejection audit, and manifest creation |
+| `cli.py` | Reproducible command-line entry point and logging boundary |
+
+## Boundary rules
+
+A model does not choose price bars or split dates. Vectorizers and neural preprocessing fit on
+training data only; model selection and probability calibration use validation data only; and the
+test set is used only for final metrics. FinBERT is frozen during feature extraction, and all chunks
+from an event remain in one event-level row. A future simulator must consume frozen predictions
+rather than import training code. The current simulator uses disclosed basis-point proxies and is
+structurally unable to authorize an economic claim.
+
+Provider adapters return raw bytes rather than domain objects. Security identity is resolved by both
+effective time and known time. Optional earnings surprises must cover every event and precede its
+feature cutoff; their scaler and classifier are fit on training data only.
+
+## Failure model
+
+- Schema violations fail fast with the record and field identified.
+- Duplicate event IDs and duplicate market keys fail the build.
+- Missing eligible prices reject an individual event and appear in the audit.
+- Files are written to a temporary sibling and atomically replaced after success.
+- Existing content-addressed raw artifacts are verified before reuse.
+- Secrets are accepted only through future environment/configuration boundaries and never written to
+  manifests or source URIs.
+
+## Reproducibility
+
+Canonical JSON uses sorted keys, stable separators, UTF-8, and one trailing newline per record.
+Inputs and outputs are SHA-256 hashed. Deterministic manifests exclude the wall clock. Given the same
+pipeline version, configuration, and source bytes, the build products are byte-for-byte identical.
+Benchmark reports additionally record the runtime environment and latency distribution; these are
+expected to vary by machine.

@@ -1,0 +1,18 @@
+{
+  "embargo_seconds": 86400,
+  "folds": [
+    {
+      "fold_id": "fold-01",
+      "test_end": "2022-01-01T00:00:00Z",
+      "test_start": "2021-01-01T00:00:00Z",
+      "validation_start": "2020-01-01T00:00:00Z"
+    },
+    {
+      "fold_id": "fold-02",
+      "test_end": "2023-01-01T00:00:00Z",
+      "test_start": "2022-01-01T00:00:00Z",
+      "validation_start": "2021-01-01T00:00:00Z"
+    }
+  ],
+  "schema_version": "1"
+}
