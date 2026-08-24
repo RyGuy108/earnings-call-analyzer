@@ -64,6 +64,7 @@ verify software behavior only and are not reported as empirical evidence.
 | `transcripts.py` | JSONL parsing and transcript normalization |
 | `market_data.py` | CSV parsing and unique market-bar index |
 | `providers.py` | Vendor-neutral requests and immutable raw-response staging |
+| `commercial_providers.py` | Injected HTTP boundary and strict Quartr/Intrinio page contracts |
 | `reference_data.py` | Effective/known-time security resolution and action coverage audits |
 | `controls.py` | Strict, event-aligned, availability-checked non-text controls |
 | `labels.py` | Point-in-time session selection and reference label calculation |
@@ -102,6 +103,13 @@ Provider adapters return raw bytes rather than domain objects. Security identity
 effective time and known time. Optional earnings surprises must cover every event and precede its
 feature cutoff; their scaler and classifier are fit on training data only.
 
+The commercial boundary has no implicit network transport. It accepts an injected transport, applies
+bounded retry and pagination rules, and retains the exact successful page bytes with credential-free
+request provenance. Those bytes must be staged immutably before normalized records are accepted.
+Required vendor fields are type-checked while unknown additive fields are tolerated. Intrinio's
+reported earnings date, time, and release code are not treated as proof of when a surprise record was
+available; that cutoff still requires a separately documented point-in-time policy.
+
 Incremental text evaluation compares a combined text-plus-surprise model against surprise-only using
 the same company resamples for both losses. Generalization diagnostics separate test events from
 companies observed during training and genuinely unseen companies; an empty unseen slice is reported
@@ -127,6 +135,8 @@ to common-time shocks and is withheld when fewer than two time clusters are pres
 - Missing eligible prices reject an individual event and appear in the audit.
 - Files are written to a temporary sibling and atomically replaced after success.
 - Existing content-addressed raw artifacts are verified before reuse.
+- Retryable provider failures are bounded; cursor loops, duplicate records, and cross-page identity
+  changes fail ingestion.
 - Study execution fails before fitting if a locked input or baseline setting differs.
 - Experiment verification fails on manifest tampering, missing outputs, path traversal, or changed
   artifact bytes.

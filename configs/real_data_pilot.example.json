@@ -1,0 +1,51 @@
+{
+  "allowed_operations": [
+    "coverage_audit",
+    "ingestion_audit"
+  ],
+  "license_gate": {
+    "derived_audit_publication_allowed": false,
+    "external_ai_processing_allowed": false,
+    "license_reference": "PENDING: executed Quartr and Intrinio pilot/order forms",
+    "local_raw_cache_allowed": false,
+    "local_research_allowed": false,
+    "status": "pending_written_approval"
+  },
+  "modeling_allowed": false,
+  "pilot_id": "quartr-intrinio-coverage-2024-2025",
+  "predictive_performance_claims_allowed": false,
+  "providers": [
+    {
+      "documentation_url": "https://quartr.com/docs/api-reference/transcripts/list-transcripts",
+      "name": "Quartr API",
+      "role": "transcripts",
+      "terms_url": "https://quartr.com/terms-of-service"
+    },
+    {
+      "documentation_url": "https://docs.intrinio.com/documentation/web_api/GetSecurityStockPrices_v2",
+      "name": "Intrinio US Historical Stock Prices",
+      "role": "market_prices",
+      "terms_url": "https://intrinio.com/terms"
+    },
+    {
+      "documentation_url": "https://docs.intrinio.com/documentation/web_api/get_security_zacks_eps_surprises_v2",
+      "name": "Intrinio Zacks EPS Surprises",
+      "role": "earnings_surprises",
+      "terms_url": "https://intrinio.com/terms"
+    }
+  ],
+  "public_artifacts_allowed": false,
+  "schema_version": "1",
+  "scope": {
+    "end_date": "2025-12-31",
+    "minimum_calendar_quarters": 8,
+    "minimum_company_count": 20,
+    "sampling_seed": 20240101,
+    "selection_bias_note": "This convenience sample audits integration and provider coverage only. It is not a point-in-time investable universe and cannot support performance inference.",
+    "start_date": "2024-01-01",
+    "target_company_count": 30,
+    "target_event_maximum": 300,
+    "target_event_minimum": 100,
+    "universe_rule": "Hash-rank US companies with a Quartr company ID and SEC CIK using sampling_seed, take 30 before measuring transcript coverage, and retain only regular quarterly earnings-call events in the date interval."
+  }
+}

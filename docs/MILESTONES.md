@@ -141,7 +141,7 @@
 - [x] Test core compatibility on Python 3.11, 3.12, 3.13, and 3.14.
 - [x] Run the complete optional PyTorch/Transformers test stack separately.
 - [x] Gate wheel and source-distribution builds on successful tests.
-- [ ] Push the workflow and verify the first remote run succeeds.
+- [x] Push the workflow and verify the first remote run succeeds.
 
 ## Phase 16 — deterministic study governance
 

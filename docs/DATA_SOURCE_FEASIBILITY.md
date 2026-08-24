@@ -2,18 +2,18 @@
 
 ## Status
 
-The software-development gate is open for synthetic fixtures and provider adapters. Immutable raw
-artifact staging, point-in-time reference-data auditing, and earnings-surprise controls are ready.
-The real-data modeling gate remains blocked until licensing, provider completeness, and historical
-availability timestamps are verified.
+The software-development gate is open for synthetic fixtures and provider adapters. The current
+Quartr-plus-Intrinio candidate, exact pilot scope, evidence, and license blockers are recorded in the
+[real-data pilot decision](REAL_DATA_PILOT.md). The real-data modeling gate remains closed.
 
 ## Transcript candidates
 
 ### Licensed transcript API
 
 A commercial transcript API is the preferred path because it can provide structured retrieval and
-stable coverage. Financial Modeling Prep documents endpoints for complete earnings-call transcripts
-and transcript dates. Before selection, a pilot export must answer:
+stable coverage. Quartr is the current candidate because its public documentation distinguishes event
+time, record creation time, and update time and exposes stable identifiers. Before selection, an
+approved pilot export must answer:
 
 1. Does a timestamp mean call time, vendor publication time, last revision time, or retrieval time?
 2. Is the historical value point-in-time, or was it backfilled later?

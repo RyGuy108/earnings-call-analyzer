@@ -19,6 +19,11 @@ from earnings_call_analyzer.dataset import audit_research_examples, load_researc
 from earnings_call_analyzer.domain import parse_timestamp
 from earnings_call_analyzer.labels import MarketBarIndex, label_event, labeled_event_to_dict
 from earnings_call_analyzer.market_data import load_market_bars
+from earnings_call_analyzer.pilot import (
+    audit_pilot_coverage,
+    load_pilot_event_metadata,
+    load_pilot_spec,
+)
 from earnings_call_analyzer.pipeline import build_dataset
 from earnings_call_analyzer.reference_data import (
     audit_reference_data,
@@ -140,6 +145,41 @@ def _audit_reference_data(args: argparse.Namespace) -> int:
     print(
         f"events={coverage['event_count']} resolved={coverage['resolved_event_count']} "
         f"rejected={len(coverage['rejections'])}"
+    )
+    return 0
+
+
+def _verify_real_data_pilot(args: argparse.Namespace) -> int:
+    spec = load_pilot_spec(args.spec)
+    report = spec.governance_report()
+    print(f"pilot_id={spec.pilot_id}")
+    print(f"license_status={report['license_status']}")
+    print(f"local_audit_allowed={str(report['local_audit_allowed']).lower()}")
+    print(
+        "assistant_assisted_audit_allowed="
+        f"{str(report['assistant_assisted_audit_allowed']).lower()}"
+    )
+    print("modeling_allowed=false predictive_performance_claims_allowed=false")
+    return 0
+
+
+def _audit_real_data_pilot(args: argparse.Namespace) -> int:
+    spec = load_pilot_spec(args.spec)
+    events = load_pilot_event_metadata(args.metadata)
+    report = audit_pilot_coverage(spec, events)
+    report["inputs"] = {
+        "metadata_sha256": sha256_file(args.metadata),
+        "spec_sha256": sha256_file(args.spec),
+    }
+    atomic_write_json(args.output, report)
+    print(f"report={args.output}")
+    print(
+        f"events={report['pilot_event_count']} companies={report['unique_company_count']} "
+        f"calendar_quarters={report['unique_calendar_quarter_count']}"
+    )
+    print(
+        f"audit_passed={str(report['acceptance']['audit_passed']).lower()} "
+        "predictive_performance_claims_allowed=false"
     )
     return 0
 
@@ -678,6 +718,22 @@ def build_parser() -> argparse.ArgumentParser:
     reference_data.add_argument("--corporate-actions", type=Path, required=True)
     reference_data.add_argument("--output", type=Path, required=True)
     reference_data.set_defaults(handler=_audit_reference_data)
+
+    verify_pilot = subparsers.add_parser(
+        "verify-real-data-pilot",
+        help="validate the audit-only pilot scope and report its license gate",
+    )
+    verify_pilot.add_argument("--spec", type=Path, required=True)
+    verify_pilot.set_defaults(handler=_verify_real_data_pilot)
+
+    pilot_audit = subparsers.add_parser(
+        "audit-real-data-pilot",
+        help="audit licensed pilot metadata without labels, models, or performance metrics",
+    )
+    pilot_audit.add_argument("--spec", type=Path, required=True)
+    pilot_audit.add_argument("--metadata", type=Path, required=True)
+    pilot_audit.add_argument("--output", type=Path, required=True)
+    pilot_audit.set_defaults(handler=_audit_real_data_pilot)
 
     freeze_study = subparsers.add_parser(
         "freeze-study",
