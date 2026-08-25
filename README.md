@@ -37,4 +37,3 @@ Install `.[dev,ml]` for FinBERT and PyTorch commands.
 - [SEC pilot results](docs/SEC_FILING_PILOT_RESULTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Modeling and evaluation](docs/MODELING.md)
-- [Interview guide](docs/INTERVIEW_GUIDE.md)
