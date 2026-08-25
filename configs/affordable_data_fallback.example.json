@@ -1,0 +1,52 @@
+{
+  "analyst_surprise_comparison_allowed": false,
+  "components": [
+    {
+      "data_semantics": "transcript_text",
+      "documentation_url": "https://quartr.com/docs/api-reference/transcripts/list-transcripts",
+      "name": "Quartr API",
+      "rights_reference": "PENDING: bounded evaluation response and written rights",
+      "role": "transcripts",
+      "status": "pending_written_confirmation",
+      "terms_url": "https://quartr.com/terms-of-service"
+    },
+    {
+      "data_semantics": "adjusted_daily_bars",
+      "documentation_url": "https://docs.alpaca.markets/us/v1.4.2/reference/stockbars",
+      "name": "Alpaca Market Data API Basic",
+      "rights_reference": "PENDING: account, caching, and aggregate-publication confirmation",
+      "role": "market_prices",
+      "status": "pending_written_confirmation",
+      "terms_url": "https://alpaca.markets/disclosures"
+    },
+    {
+      "data_semantics": "analyst_consensus_surprise",
+      "documentation_url": "https://docs.intrinio.com/documentation/web_api/get_security_zacks_eps_surprises_v2",
+      "name": "No affordable approved source",
+      "rights_reference": "Commercial candidate rejected on affordability; no substitute approved",
+      "role": "analyst_surprises",
+      "status": "unavailable_affordability",
+      "terms_url": "https://intrinio.com/terms"
+    },
+    {
+      "data_semantics": "reported_fundamental_change",
+      "documentation_url": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+      "name": "SEC EDGAR filing facts",
+      "rights_reference": "SEC public filing content is free to access and reuse; fair-access rules apply",
+      "role": "filing_fundamentals",
+      "status": "approved_public_source",
+      "terms_url": "https://www.sec.gov/about/webmaster-frequently-asked-questions"
+    }
+  ],
+  "current_allowed_operations": [
+    "documentation_audit",
+    "schema_validation",
+    "synthetic_adapter_testing"
+  ],
+  "live_commercial_ingestion_allowed": false,
+  "modeling_allowed": false,
+  "pilot_id": "affordable-coverage-fallback-2024-2025",
+  "predictive_performance_claims_allowed": false,
+  "public_commercial_artifacts_allowed": false,
+  "schema_version": "1"
+}

@@ -65,8 +65,11 @@ verify software behavior only and are not reported as empirical evidence.
 | `market_data.py` | CSV parsing and unique market-bar index |
 | `providers.py` | Vendor-neutral requests and immutable raw-response staging |
 | `commercial_providers.py` | Injected HTTP boundary and strict Quartr/Intrinio page contracts |
+| `affordable_providers.py` | Strict Alpaca bars and accession-linked SEC filing/fact contracts |
+| `affordable_pilot.py` | Offline-only fallback governance and source-semantics gates |
 | `reference_data.py` | Effective/known-time security resolution and action coverage audits |
 | `controls.py` | Strict, event-aligned, availability-checked non-text controls |
+| `fundamental_controls.py` | Amendment-aware SEC controls kept distinct from analyst surprise |
 | `labels.py` | Point-in-time session selection and reference label calculation |
 | `dataset.py` | Checked transcript/label joins and research coverage audits |
 | `splits.py` | Explicit chronological boundaries, grouping, embargoes, and purging |
@@ -102,6 +105,10 @@ structurally unable to authorize an economic claim.
 Provider adapters return raw bytes rather than domain objects. Security identity is resolved by both
 effective time and known time. Optional earnings surprises must cover every event and precede its
 feature cutoff; their scaler and classifier are fit on training data only.
+
+SEC filing controls are a separate type with no analyst-estimate field. They retain accepted and
+conservative available timestamps, reject late filings, and require one common metric definition for
+the complete comparison sample. They are never silently routed into the earnings-surprise baseline.
 
 The commercial boundary has no implicit network transport. It accepts an injected transport, applies
 bounded retry and pagination rules, and retains the exact successful page bytes with credential-free

@@ -179,3 +179,17 @@ finite `standardized_surprise`, a precise `definition`, source/revision provenan
 actual EPS, consensus EPS, and estimate count. All modeling events must have exactly one record using
 the same definition, and every record must be available no later than the transcript feature cutoff.
 The control experiment performs no imputation.
+
+## SEC filing-fundamental control contract
+
+This control is deliberately separate from analyst surprise. Each strict JSON Lines row identifies
+one event, company CIK, exact filing accession and SEC Archives URL, form type, acceptance time,
+conservative availability time and basis, current/comparison period ends, standard taxonomy metric,
+unit, finite reported-change value, and definition. It contains no consensus estimate and no scaler
+fit on evaluation data.
+
+`available_at` must follow `accepted_at`. Historical records use `acceptance_plus_buffer`; a live
+collector may use its observed time. Amendments have their own accession and must identify the
+original accession rather than overwrite it. A modeling sample must have exactly one timely control
+per event and one common `(taxonomy, metric, unit, definition)` signature. Missing or late controls
+are not imputed.

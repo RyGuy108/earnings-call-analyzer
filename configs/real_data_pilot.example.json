@@ -6,10 +6,10 @@
   "license_gate": {
     "derived_audit_publication_allowed": false,
     "external_ai_processing_allowed": false,
-    "license_reference": "PENDING: executed Quartr and Intrinio pilot/order forms",
+    "license_reference": "REJECTED: technically suitable candidate is outside the student project budget",
     "local_raw_cache_allowed": false,
     "local_research_allowed": false,
-    "status": "pending_written_approval"
+    "status": "rejected"
   },
   "modeling_allowed": false,
   "pilot_id": "quartr-intrinio-coverage-2024-2025",

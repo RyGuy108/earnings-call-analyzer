@@ -54,7 +54,7 @@ def _event(index: int) -> PilotEventMetadata:
     )
 
 
-def test_example_spec_is_a_structurally_valid_but_closed_license_gate() -> None:
+def test_example_spec_is_a_structurally_valid_rejected_commercial_candidate() -> None:
     spec = load_pilot_spec(EXAMPLE_SPEC)
 
     assert spec.scope.minimum_calendar_quarters == 8
@@ -99,7 +99,7 @@ def test_verify_pilot_cli_reports_the_closed_gate(capsys) -> None:
 
     assert status == 0
     output = capsys.readouterr().out
-    assert "license_status=pending_written_approval" in output
+    assert "license_status=rejected" in output
     assert "local_audit_allowed=false" in output
     assert "modeling_allowed=false" in output
 

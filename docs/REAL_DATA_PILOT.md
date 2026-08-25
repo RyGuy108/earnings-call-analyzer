@@ -2,137 +2,118 @@
 
 ## Outcome
 
-The best documented commercial candidate is **Quartr API for transcripts plus Intrinio for
-adjusted prices and Zacks EPS surprises**. It is technically suitable for a 100–300-call ingestion
-pilot, but it is **not yet legally cleared**: both providers require the applicable subscription or
-order-form rights. No data will be downloaded until those rights are in writing.
+The Quartr-plus-Intrinio combination is technically suitable, but the Intrinio package is not
+commercially viable for this student project. No subscription or trial should be started. The
+vendor correspondence and pricing remain outside Git; this repository records only the decision.
 
-The pilot is fixed at 2024-01-01 through 2025-12-31: eight complete calendar quarters. It
+The affordable fallback is now:
+
+- Quartr remains the transcript candidate, pending an evaluation response and written rights.
+- Alpaca is the preferred adjusted-price candidate, pending account and publication-right checks.
+- SEC EDGAR is the proposed public source for an optional filing-derived fundamental control.
+- No affordable source of point-in-time analyst consensus has been approved.
+
+This means the original six-requirement pilot is still blocked. SEC reported fundamentals are not
+analyst surprises, so the incremental text-versus-surprise experiment stays disabled. The fallback
+may audit schemas, identity, availability, revisions, and coverage; it may not support a predictive
+performance claim.
+
+The scope remains 2024-01-01 through 2025-12-31: eight complete calendar quarters. It
 deterministically hash-ranks eligible U.S. companies by CIK, selects 30 before measuring coverage,
 and targets roughly 240 quarterly calls. Passing requires 100–300 calls, at least 20 companies, all
-eight quarters, and complete metadata coverage. This is a convenience coverage sample, not an
-investable universe.
+eight quarters, and complete required metadata coverage. This is a convenience coverage sample,
+not an investable universe.
 
-## Verification
+## Decision table
 
-| Requirement | Evidence | Decision |
+| Component | Decision | Reason |
 | --- | --- | --- |
-| Transcript availability time | Quartr defines `createdAt` as when a record first entered its system, distinguishes it from the event date, and documents transcript availability SLAs. | Pass for ingestion-time auditing; it is not assumed to be the issuer's original publication time. |
-| Revisions | Transcript records expose `updatedAt` and update filters. A transcript-update webhook includes the changed fields and previous attributes. | Pass for detecting and archiving revisions from the first pilot retrieval onward. Historical prior payloads are not documented, so retrospective version reconstruction is out of scope. |
-| Stable company identifiers | Quartr exposes a stable `companyId`, CIK, ISIN, and ticker/exchange pairs. Intrinio resolves ISIN/FIGI/its own security ID and returns a stable company ID. | Pass, subject to a one-to-one mapping audit. |
-| Licensing | Quartr publishes separate API terms for internal and redistribution use and sells API access by contract. Intrinio's terms make the order form controlling and restrict public display, redistribution, and third-party AI processing absent additional rights. | Blocked until executed rights cover local research, caching, revision retention, and the intended treatment of aggregate audit outputs. |
-| Adjusted prices | Intrinio's daily-price endpoint provides split-and-dividend-adjusted OHLCV plus the adjustment factor, split ratio, and dividend. | Pass at the field-contract level; the pilot must still check completeness and adjustment consistency. |
-| Point-in-time surprise | Intrinio describes `eps_mean_estimate` as the pre-earnings-release mean, alongside the actual report date/time code, actual EPS, estimate count, dispersion, and stable security metadata. | Pass at the field-contract level; a conservative availability timestamp must precede the transcript cutoff. |
+| Transcripts | Quartr, pending | It documents record creation/update times, stable company IDs, CIK/ISIN, and transcript updates. Evaluation and reuse rights are not yet approved. |
+| Adjusted prices | Alpaca, pending | Its historical-bars endpoint supports daily SIP bars, split/dividend/spin-off adjustment, pagination, and as-of symbol mapping; the Basic plan documents history since 2016. Account requirements and public aggregate-audit rights still need confirmation. |
+| Price alternative | Tiingo, not selected | Its free tier documents long-history adjusted EOD fields, but standard EOD identity is ticker-centered and its terms prohibit redistribution without permission. |
+| Analyst surprise | Unavailable | Intrinio/Zacks passed the field check but was rejected on affordability. No free scraped or reconstructed consensus will replace it. |
+| Fundamental control | SEC EDGAR, proposed | Public filings provide CIK, unique accessions, acceptance timestamps, and standardized XBRL facts. This is reported-fundamental change, not analyst surprise, and coverage before a call may be low. |
 
 Primary documentation:
 
 - [Quartr transcripts](https://quartr.com/docs/api-reference/transcripts/list-transcripts),
   [timestamp/update semantics](https://quartr.com/docs/rest-api/fetching-data),
-  [data availability](https://quartr.com/docs/data-overview), and
-  [transcript-update webhook](https://quartr.com/docs/webhook-reference/transcript/transcript-updated)
-- [Quartr company identifiers](https://quartr.com/docs/datasets/companies) and
+  [company identifiers](https://quartr.com/docs/datasets/companies), and
   [API terms](https://quartr.com/terms-of-service)
-- [Intrinio adjusted stock prices](https://docs.intrinio.com/documentation/web_api/GetSecurityStockPrices_v2),
-  [Zacks EPS surprises](https://docs.intrinio.com/documentation/web_api/get_security_zacks_eps_surprises_v2),
-  and [terms](https://intrinio.com/terms)
+- [Alpaca market-data plans](https://docs.alpaca.markets/us/docs/about-market-data-api),
+  [historical bars](https://docs.alpaca.markets/us/v1.4.2/reference/stockbars), and
+  [asset identity](https://docs.alpaca.markets/us/reference/get-v2-assets-symbol_or_asset_id)
+- [Tiingo EOD documentation](https://www.tiingo.com/documentation/end-of-day),
+  [pricing](https://www.tiingo.com/about/pricing), and
+  [terms](https://api.tiingo.com/tos/)
+- [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
+  [access guidance](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data),
+  and [timestamp/reuse FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions)
+
+The detailed fallback boundary is in
+[AFFORDABLE_DATA_FALLBACK.md](AFFORDABLE_DATA_FALLBACK.md).
 
 ## License gate
 
-Written approval must answer all of the following before credentials are used:
+No commercial credentials may be used until written rights answer:
 
-1. May raw transcript, price, and surprise records be cached locally for a non-commercial portfolio
-   research project, and may successive transcript revisions be retained?
-2. May non-reconstructive aggregate ingestion/coverage statistics be published in a public GitHub
-   repository? Raw text, vendor rows, credentials, and provider payloads will never be committed.
-3. Does the entitlement cover Quartr backlog transcripts, Intrinio historical adjusted EOD prices,
-   and Intrinio/Zacks EPS surprises for 2024–2025?
-4. Is processing by a third-party coding or model provider allowed? Until explicitly approved,
-   vendor data must remain outside this assistant and any hosted model API.
-5. What must be deleted when an evaluation or subscription ends, and which derived artifacts may be
-   retained?
+1. May source records be cached locally for non-commercial research, and may revisions be retained?
+2. May non-reconstructive aggregate ingestion/coverage statistics be published in public GitHub?
+3. Does the entitlement cover the exact 2024–2025 history and required fields?
+4. Is processing by a hosted coding or model provider allowed?
+5. What must be deleted when evaluation access ends, and what derived artifacts may remain?
 
-The checked-in pilot configuration therefore remains `pending_written_approval`. Changing it to
-`approved` must cite the executed agreement or institutional entitlement and set only the rights
-actually granted.
+The checked-in commercial configuration is `rejected`. It preserves the technically complete
+candidate decision and must not be changed to `approved` merely because an account or trial is
+available.
 
-## Commercial evaluation requests
+## Provider status
 
-The self-service products do not satisfy this pilot. Quartr's free university offer covers Quartr
-Pro rather than Quartr API. Intrinio's individual plan includes historical stock prices, but Zacks
-EPS Surprises is a custom enterprise feed. Its 14-day individual trial also requires payment details
-and would automatically become a paid subscription, so it must not be started for this project.
+The Intrinio inquiry is closed for this project unless a genuinely affordable educational grant is
+offered with the required history. Its self-service trial is not useful because the historical
+surprise data needed by the pilot is excluded. Do not enter payment details.
 
-Request a bounded evaluation from each vendor instead. The requested scope is deliberately small:
-30 U.S. companies, regular quarterly earnings calls from 2024-01-01 through 2025-12-31, an expected
-100–300 matched events, local metadata and raw-artifact caching, and ingestion/coverage auditing only.
+The Quartr request remains bounded to 30 U.S. companies, 2024–2025, and approximately 100–300 calls.
+It asks for stable IDs, `createdAt`/`updatedAt`, revision behavior, local caching and deletion terms,
+aggregate public-audit rights, and hosted-assistant processing rights. Any response or agreement must
+be saved outside Git.
 
-### Quartr request
-
-> I am building a non-commercial engineering portfolio project that audits a reproducible
-> earnings-call ingestion pipeline. I am requesting time-limited Quartr API evaluation access for
-> backlog transcripts and company/event metadata covering 30 U.S. companies from 2024-01-01 through
-> 2025-12-31 (approximately 100–300 regular quarterly calls). I need transcript and event IDs,
-> `createdAt`/`updatedAt`, CIK/ISIN mappings, transcript files, and any documented revision/update
-> mechanism. The evaluation will be used only for local ingestion and coverage auditing—no model
-> fitting, predictive-performance claim, redistribution, or raw-data publication. Please confirm
-> whether local caching of exact responses and successive revisions is allowed, what must be deleted
-> when the evaluation ends, whether aggregate non-reconstructive coverage statistics may be published
-> in a public GitHub repository, and whether any processing through a third-party coding assistant is
-> permitted.
-
-### Intrinio request
-
-> I am building a non-commercial engineering portfolio project that audits a reproducible
-> earnings-call data pipeline. I am requesting time-limited evaluation access to EOD Historical Stock
-> Prices and Zacks EPS Surprises for the same 30 U.S. companies from 2024-01-01 through 2025-12-31.
-> Required fields include adjusted OHLCV and adjustment factors; stable security/company identifiers;
-> and actual report date/time code, actual EPS, pre-release mean EPS estimate, estimate count,
-> dispersion, and surprise values. The evaluation will be used only for local ingestion and coverage
-> auditing—no model fitting, predictive-performance claim, redistribution, or raw-data publication.
-> Please confirm local caching/retention rights, deletion obligations, whether aggregate
-> non-reconstructive coverage statistics may be published in a public GitHub repository, and whether
-> processing through a third-party coding assistant is permitted.
-
-Do not accept a click-through agreement or add payment details merely to obtain trial credentials.
-Responses and executed terms must be saved outside Git; the pilot configuration records only a
-credential-free agreement reference and the specific rights granted.
+Before creating an Alpaca account or using API keys, confirm that a no-cost account can access 2024–
+2025 daily SIP bars with `adjustment=all`, that local research caching is permitted, and whether
+non-reconstructive aggregate coverage statistics may be published. Credentials and raw market rows
+must never be committed.
 
 ## Audit-only workflow
 
-`commercial_providers.py` implements the selected vendors' documented metadata, adjusted-price, and
-EPS-surprise response contracts behind an injected transport. Synthetic tests cover pagination,
-bounded retry, rate limits, revisions, duplicate records, malformed fields, and cross-page identity
-changes. There is intentionally no default live transport while the license gate is pending.
+`commercial_providers.py` implements the original vendors' documented response contracts behind an
+injected transport. Synthetic tests cover pagination, retry, rate limits, revisions, duplicates,
+malformed fields, and identity changes. There is intentionally no default live transport while the
+license gate is pending.
 
-Validate the governance file without accessing data:
+Validate the commercial governance file without accessing data:
 
 ```bash
 earnings-call-analyzer verify-real-data-pilot \
   --spec configs/real_data_pilot.example.json
 ```
 
-After written approval and adapter ingestion, build a metadata-only JSON Lines file and run:
+Validate the current offline-only affordable fallback:
 
 ```bash
-earnings-call-analyzer audit-real-data-pilot \
-  --spec path/to/approved-pilot.json \
-  --metadata data/processed/pilot_event_metadata.jsonl \
-  --output outputs/real-data-pilot/coverage.json
+earnings-call-analyzer verify-affordable-pilot \
+  --spec configs/affordable_data_fallback.example.json
 ```
 
-The audit consumes only event IDs, company IDs, availability/revision timestamps, and coverage
-booleans. It has no transcript text, price values, EPS values, labels, predictions, model fit, return,
-accuracy, or profitability calculation. The output stays under the ignored `outputs/` directory
-unless the agreements expressly allow publication.
+After written approval and adapter ingestion, the metadata-only pilot audit may consume event IDs,
+company IDs, timestamps, and coverage booleans. It must contain no transcript text, prices, EPS
+values, labels, predictions, returns, accuracy, or profitability calculations. Outputs stay under
+the ignored `outputs/` directory unless publication rights are explicit.
 
 ## Institutional alternative
 
-If the user's institution licenses the needed WRDS products, Capital IQ Transcripts can be linked by
-`companyid` through CIK/ISIN/GVKEY tables to CRSP prices and I/B/E/S estimates. WRDS confirms the
-transcript product and identifier-linking path. However, its authenticated data dictionary is needed
-to verify availability/revision fields, and its terms restrict academic subscribers to academic,
-non-commercial research under the institution's subscription agreement. This remains an alternative,
-not an approved source.
+If a future institution provides WRDS access, Capital IQ Transcripts may be linked through CIK/ISIN/
+GVKEY tables to CRSP prices and I/B/E/S estimates. This is not currently available and remains
+subject to the institution's agreement.
 
 - [WRDS Capital IQ Transcripts](https://wrds-www.wharton.upenn.edu/pages/about/data-vendors/sp-global-market-intelligence/)
 - [WRDS Capital IQ linking guide](https://wrds-www.wharton.upenn.edu/pages/wrds-research/database-linking-matrix/linking-capital-iq-with-compustat/)

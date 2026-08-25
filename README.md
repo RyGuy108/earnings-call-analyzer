@@ -42,6 +42,7 @@ Install `.[dev,ml]` to use the optional FinBERT and PyTorch commands.
 - [Project charter](docs/PROJECT_CHARTER.md)
 - [Data contract](docs/DATA_CONTRACT.md)
 - [Real-data pilot decision](docs/REAL_DATA_PILOT.md)
+- [Affordable data fallback](docs/AFFORDABLE_DATA_FALLBACK.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Modeling contract](docs/MODELING.md)
 - [Evaluation and simulation](docs/EVALUATION.md)

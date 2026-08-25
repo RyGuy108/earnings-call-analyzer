@@ -8,6 +8,7 @@ import logging
 from datetime import timedelta
 from pathlib import Path
 
+from earnings_call_analyzer.affordable_pilot import load_affordable_pilot_spec
 from earnings_call_analyzer.artifacts import (
     verify_experiment_manifest,
     write_experiment_manifest,
@@ -158,6 +159,22 @@ def _verify_real_data_pilot(args: argparse.Namespace) -> int:
     print(
         "assistant_assisted_audit_allowed="
         f"{str(report['assistant_assisted_audit_allowed']).lower()}"
+    )
+    print("modeling_allowed=false predictive_performance_claims_allowed=false")
+    return 0
+
+
+def _verify_affordable_pilot(args: argparse.Namespace) -> int:
+    spec = load_affordable_pilot_spec(args.spec)
+    report = spec.governance_report()
+    print(f"pilot_id={spec.pilot_id}")
+    print(
+        "live_commercial_ingestion_allowed="
+        f"{str(report['live_commercial_ingestion_allowed']).lower()}"
+    )
+    print(
+        "analyst_surprise_comparison_allowed="
+        f"{str(report['analyst_surprise_comparison_allowed']).lower()}"
     )
     print("modeling_allowed=false predictive_performance_claims_allowed=false")
     return 0
@@ -725,6 +742,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_pilot.add_argument("--spec", type=Path, required=True)
     verify_pilot.set_defaults(handler=_verify_real_data_pilot)
+
+    verify_affordable = subparsers.add_parser(
+        "verify-affordable-pilot",
+        help="validate the offline-only affordable data fallback boundary",
+    )
+    verify_affordable.add_argument("--spec", type=Path, required=True)
+    verify_affordable.set_defaults(handler=_verify_affordable_pilot)
 
     pilot_audit = subparsers.add_parser(
         "audit-real-data-pilot",

@@ -2,9 +2,11 @@
 
 ## Status
 
-The software-development gate is open for synthetic fixtures and provider adapters. The current
-Quartr-plus-Intrinio candidate, exact pilot scope, evidence, and license blockers are recorded in the
-[real-data pilot decision](REAL_DATA_PILOT.md). The real-data modeling gate remains closed.
+The software-development gate is open for synthetic fixtures and provider adapters. Intrinio is
+technically suitable but commercially rejected for this student project. The current no-cost path,
+exact pilot scope, evidence, and license blockers are recorded in the
+[real-data pilot decision](REAL_DATA_PILOT.md) and
+[affordable fallback](AFFORDABLE_DATA_FALLBACK.md). The real-data modeling gate remains closed.
 
 ## Transcript candidates
 
@@ -47,10 +49,12 @@ The primary label needs consistently adjusted regular-session open and close pri
 and SPY. A daily-bar API is enough for the first label engine. A later execution study needs quotes
 or intraday bars around `available_at` and the selected entry time.
 
-The repository already demonstrates an Alpaca adapter in a separate project, but this project will
-define its own provider interface rather than couple research logic to that implementation. A pilot
-must audit adjustment semantics, exchange calendars, symbol changes, missing bars, delistings, and
-rate limits before a provider is selected.
+Alpaca is the preferred affordable pilot candidate. Its documentation covers adjusted historical
+daily bars, explicit SIP/IEX feeds, pagination, and as-of symbol mapping. It still requires a local
+adapter and written confirmation of caching and public aggregate-audit rights. Tiingo is the backup;
+its adjusted EOD fields are sufficient, but its standard identity contract is weaker. A pilot must
+audit adjustment semantics, exchange calendars, symbol changes, missing bars, delistings, and rate
+limits before either provider is approved.
 
 ## Pilot acceptance report
 
