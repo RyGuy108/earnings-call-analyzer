@@ -1,120 +1,59 @@
 # Real-Data Pilot Decision
 
-## Outcome
+## Selected source
 
-The Quartr-plus-Intrinio combination is technically suitable, but the Intrinio package is not
-commercially viable for this student project. No subscription or trial should be started. The
-vendor correspondence and pricing remain outside Git; this repository records only the decision.
+Quartr is retired from the active design because dependable transcript access and reuse rights were
+not available. Public SEC 10-Q and 10-K primary documents are the replacement language corpus. The
+project question and types now refer to filing language, not earnings calls.
 
-The affordable fallback is now:
+SEC EDGAR was selected because it provides public reuse, stable CIK identity, unique accessions,
+primary-document URLs, acceptance timestamps, form/period metadata, and immutable source bytes that
+can serve as revisions. Historical first-availability is not recorded exactly, so the pilot uses the
+declared conservative rule `accepted_at + 300 seconds`.
 
-- Quartr remains the transcript candidate, pending an evaluation response and written rights.
-- Alpaca is the preferred adjusted-price candidate, pending account and publication-right checks.
-- SEC EDGAR is the proposed public source for an optional filing-derived fundamental control.
-- No affordable source of point-in-time analyst consensus has been approved.
+The checked-in specification is `configs/sec_filing_pilot.json`. The passed live audit contains 208
+valid documents from 28 companies across every calendar quarter in 2024–2025. Full aggregate results
+and the documented sample-size revision are in
+[SEC_FILING_PILOT_RESULTS.md](SEC_FILING_PILOT_RESULTS.md).
 
-This means the original six-requirement pilot is still blocked. SEC reported fundamentals are not
-analyst surprises, so the incremental text-versus-surprise experiment stays disabled. The fallback
-may audit schemas, identity, availability, revisions, and coverage; it may not support a predictive
-performance claim.
+## Price and control decision
 
-The scope remains 2024-01-01 through 2025-12-31: eight complete calendar quarters. It
-deterministically hash-ranks eligible U.S. companies by CIK, selects 30 before measuring coverage,
-and targets roughly 240 quarterly calls. Passing requires 100–300 calls, at least 20 companies, all
-eight quarters, and complete required metadata coverage. This is a convenience coverage sample,
-not an investable universe.
+Adjusted market bars are not replaced with an unofficial scrape. Alpaca remains the preferred
+low-cost adapter contract because its API can request daily SIP bars with explicit `adjustment=all`,
+historical `asof`, and stable asset UUIDs. It requires an account and usage-right confirmation; no
+credentials are present in this repository.
 
-## Decision table
+The Intrinio/Zacks analyst-surprise package was rejected as unaffordable. SEC-reported fundamentals
+may be studied as filing controls but cannot be called analyst surprises. Consequently, surprise-only
+and incremental text-versus-surprise results remain optional and disabled without a legitimate
+point-in-time estimate source.
 
-| Component | Decision | Reason |
-| --- | --- | --- |
-| Transcripts | Quartr, pending | It documents record creation/update times, stable company IDs, CIK/ISIN, and transcript updates. Evaluation and reuse rights are not yet approved. |
-| Adjusted prices | Alpaca, pending | Its historical-bars endpoint supports daily SIP bars, split/dividend/spin-off adjustment, pagination, and as-of symbol mapping; the Basic plan documents history since 2016. Account requirements and public aggregate-audit rights still need confirmation. |
-| Price alternative | Tiingo, not selected | Its free tier documents long-history adjusted EOD fields, but standard EOD identity is ticker-centered and its terms prohibit redistribution without permission. |
-| Analyst surprise | Unavailable | Intrinio/Zacks passed the field check but was rejected on affordability. No free scraped or reconstructed consensus will replace it. |
-| Fundamental control | SEC EDGAR, proposed | Public filings provide CIK, unique accessions, acceptance timestamps, and standardized XBRL facts. This is reported-fundamental change, not analyst surprise, and coverage before a call may be low. |
+## Commands
 
-Primary documentation:
-
-- [Quartr transcripts](https://quartr.com/docs/api-reference/transcripts/list-transcripts),
-  [timestamp/update semantics](https://quartr.com/docs/rest-api/fetching-data),
-  [company identifiers](https://quartr.com/docs/datasets/companies), and
-  [API terms](https://quartr.com/terms-of-service)
-- [Alpaca market-data plans](https://docs.alpaca.markets/us/docs/about-market-data-api),
-  [historical bars](https://docs.alpaca.markets/us/v1.4.2/reference/stockbars), and
-  [asset identity](https://docs.alpaca.markets/us/reference/get-v2-assets-symbol_or_asset_id)
-- [Tiingo EOD documentation](https://www.tiingo.com/documentation/end-of-day),
-  [pricing](https://www.tiingo.com/about/pricing), and
-  [terms](https://api.tiingo.com/tos/)
-- [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces),
-  [access guidance](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data),
-  and [timestamp/reuse FAQ](https://www.sec.gov/about/webmaster-frequently-asked-questions)
-
-The detailed fallback boundary is in
-[AFFORDABLE_DATA_FALLBACK.md](AFFORDABLE_DATA_FALLBACK.md).
-
-## License gate
-
-No commercial credentials may be used until written rights answer:
-
-1. May source records be cached locally for non-commercial research, and may revisions be retained?
-2. May non-reconstructive aggregate ingestion/coverage statistics be published in public GitHub?
-3. Does the entitlement cover the exact 2024–2025 history and required fields?
-4. Is processing by a hosted coding or model provider allowed?
-5. What must be deleted when evaluation access ends, and what derived artifacts may remain?
-
-The checked-in commercial configuration is `rejected`. It preserves the technically complete
-candidate decision and must not be changed to `approved` merely because an account or trial is
-available.
-
-## Provider status
-
-The Intrinio inquiry is closed for this project unless a genuinely affordable educational grant is
-offered with the required history. Its self-service trial is not useful because the historical
-surprise data needed by the pilot is excluded. Do not enter payment details.
-
-The Quartr request remains bounded to 30 U.S. companies, 2024–2025, and approximately 100–300 calls.
-It asks for stable IDs, `createdAt`/`updatedAt`, revision behavior, local caching and deletion terms,
-aggregate public-audit rights, and hosted-assistant processing rights. Any response or agreement must
-be saved outside Git.
-
-Before creating an Alpaca account or using API keys, confirm that a no-cost account can access 2024–
-2025 daily SIP bars with `adjustment=all`, that local research caching is permitted, and whether
-non-reconstructive aggregate coverage statistics may be published. Credentials and raw market rows
-must never be committed.
-
-## Audit-only workflow
-
-`commercial_providers.py` implements the original vendors' documented response contracts behind an
-injected transport. Synthetic tests cover pagination, retry, rate limits, revisions, duplicates,
-malformed fields, and identity changes. There is intentionally no default live transport while the
-license gate is pending.
-
-Validate the commercial governance file without accessing data:
+Run or resume the public pilot:
 
 ```bash
-earnings-call-analyzer verify-real-data-pilot \
-  --spec configs/real_data_pilot.example.json
+export SEC_USER_AGENT="Independent Student Research your-email@example.com"
+earnings-call-analyzer --verbose build-sec-filing-pilot \
+  --spec configs/sec_filing_pilot.json \
+  --output-dir outputs/sec-filing-pilot
 ```
 
-Validate the current offline-only affordable fallback:
+Build a labeled filing dataset only after supplying authorized adjusted bars:
 
 ```bash
-earnings-call-analyzer verify-affordable-pilot \
-  --spec configs/affordable_data_fallback.example.json
+earnings-call-analyzer build-filing-dataset \
+  --filings outputs/sec-filing-pilot/filings.normalized.jsonl \
+  --market-bars path/to/adjusted_market_bars.csv \
+  --output-dir outputs/filing-dataset
 ```
 
-After written approval and adapter ingestion, the metadata-only pilot audit may consume event IDs,
-company IDs, timestamps, and coverage booleans. It must contain no transcript text, prices, EPS
-values, labels, predictions, returns, accuracy, or profitability calculations. Outputs stay under
-the ignored `outputs/` directory unless publication rights are explicit.
+Raw SEC output and any future restricted price rows remain under ignored `outputs/`. Public Git may
+contain code, configuration, documentation, tests, and non-reconstructive aggregate coverage only.
 
-## Institutional alternative
+## Interpretation gate
 
-If a future institution provides WRDS access, Capital IQ Transcripts may be linked through CIK/ISIN/
-GVKEY tables to CRSP prices and I/B/E/S estimates. This is not currently available and remains
-subject to the institution's agreement.
-
-- [WRDS Capital IQ Transcripts](https://wrds-www.wharton.upenn.edu/pages/about/data-vendors/sp-global-market-intelligence/)
-- [WRDS Capital IQ linking guide](https://wrds-www.wharton.upenn.edu/pages/wrds-research/database-linking-matrix/linking-capital-iq-with-compustat/)
-- [WRDS terms](https://wrds-www.wharton.upenn.edu/users/tou/)
+A passing text-source audit authorizes no predictive conclusion. Before model fitting, adjusted
+prices must pass schema, identity, adjustment, session, missingness, and licensing checks. Before a
+final claim, split dates and model choices must be frozen and evaluated out of sample. Before an
+economic claim, daily-bar execution proxies must be replaced with defensible quote/fill evidence.

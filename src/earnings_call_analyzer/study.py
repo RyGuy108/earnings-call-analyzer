@@ -17,8 +17,9 @@ from earnings_call_analyzer.dataset import ResearchExample
 from earnings_call_analyzer.pipeline import LABEL_DEFINITION
 from earnings_call_analyzer.splits import SplitAssignment, SplitName
 from earnings_call_analyzer.storage import sha256_file, sha256_json
+from earnings_call_analyzer.text_events import normalized_text_artifact
 
-STUDY_LOCK_SCHEMA_VERSION = "1"
+STUDY_LOCK_SCHEMA_VERSION = "2"
 _DIGEST_PATTERN = re.compile(r"[0-9a-f]{64}")
 _PRIMARY_MODELS = (
     "earnings_surprise_logistic",
@@ -88,18 +89,19 @@ def study_input_hashes(
     if build_dir.name != build_id:
         raise ValueError("dataset directory name does not match its build_id")
     labeled_hash = sha256_file(build_dir / "labeled_events.jsonl")
-    transcript_hash = sha256_file(build_dir / "transcripts.normalized.jsonl")
+    _, normalized_text_path = normalized_text_artifact(build_dir)
+    text_hash = sha256_file(normalized_text_path)
     outputs = manifest.get("outputs", {})
     if (
         outputs.get("labeled_events", {}).get("sha256") != labeled_hash
-        or outputs.get("normalized_transcripts", {}).get("sha256") != transcript_hash
+        or outputs.get("normalized_text_events", {}).get("sha256") != text_hash
     ):
         raise ValueError("dataset artifacts do not match the dataset manifest")
     return build_id, {
         "dataset_manifest_sha256": sha256_file(manifest_path),
         "earnings_surprises_sha256": sha256_file(earnings_surprises_path),
         "labeled_events_sha256": labeled_hash,
-        "normalized_transcripts_sha256": transcript_hash,
+        "normalized_text_events_sha256": text_hash,
         "split_assignments_sha256": sha256_file(assignments_path),
     }
 
@@ -123,7 +125,7 @@ def create_study_lock(
         "dataset_manifest_sha256",
         "earnings_surprises_sha256",
         "labeled_events_sha256",
-        "normalized_transcripts_sha256",
+        "normalized_text_events_sha256",
         "split_assignments_sha256",
     }
     if set(input_hashes) != expected_hashes or any(
@@ -189,7 +191,7 @@ def load_study_lock(path: Path) -> dict[str, Any]:
         "dataset_manifest_sha256",
         "earnings_surprises_sha256",
         "labeled_events_sha256",
-        "normalized_transcripts_sha256",
+        "normalized_text_events_sha256",
         "split_assignments_sha256",
     }
     input_hashes = record.get("input_hashes")

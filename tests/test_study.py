@@ -74,7 +74,7 @@ def _hashes() -> dict[str, str]:
         "dataset_manifest_sha256": "1" * 64,
         "earnings_surprises_sha256": "2" * 64,
         "labeled_events_sha256": "3" * 64,
-        "normalized_transcripts_sha256": "4" * 64,
+        "normalized_text_events_sha256": "4" * 64,
         "split_assignments_sha256": "5" * 64,
     }
 

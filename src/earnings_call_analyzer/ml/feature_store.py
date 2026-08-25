@@ -1,4 +1,4 @@
-"""Content-addressed storage for frozen transcript representations."""
+"""Content-addressed storage for frozen financial-text representations."""
 
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ def build_frozen_feature_set(
     else:
         encoded = tuple(encoder.encode(document.text) for document in ordered)
     if len(encoded) != len(ordered):
-        raise ValueError("encoder returned the wrong number of transcript representations")
+        raise ValueError("encoder returned the wrong number of document representations")
     embedding_dimension = encoded[0].embedding.size
     if any(item.embedding.size != embedding_dimension for item in encoded):
         raise ValueError("encoder returned inconsistent embedding dimensions")

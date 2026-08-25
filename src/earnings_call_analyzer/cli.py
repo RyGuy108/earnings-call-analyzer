@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -25,7 +26,7 @@ from earnings_call_analyzer.pilot import (
     load_pilot_event_metadata,
     load_pilot_spec,
 )
-from earnings_call_analyzer.pipeline import build_dataset
+from earnings_call_analyzer.pipeline import build_dataset, build_filing_dataset
 from earnings_call_analyzer.reference_data import (
     audit_reference_data,
     load_corporate_actions,
@@ -36,6 +37,8 @@ from earnings_call_analyzer.registry import (
     list_experiments,
     register_experiment,
 )
+from earnings_call_analyzer.sec_filing_pilot import load_sec_filing_pilot_spec
+from earnings_call_analyzer.sec_ingestion import SecFairAccessFetcher, build_sec_filing_pilot
 from earnings_call_analyzer.splits import TemporalSplitPolicy, load_split_assignments
 from earnings_call_analyzer.storage import (
     atomic_write_json,
@@ -51,9 +54,18 @@ from earnings_call_analyzer.study import (
     validate_study_alignment,
     verify_study_context,
 )
+from earnings_call_analyzer.text_events import (
+    load_build_text_events,
+    normalized_text_artifact,
+)
 from earnings_call_analyzer.transcripts import canonical_json, load_transcripts
 
 LOGGER = logging.getLogger("earnings_call_analyzer")
+
+
+def _normalized_text_input(build_dir: Path) -> dict[str, str]:
+    _, path = normalized_text_artifact(build_dir)
+    return {"normalized_text_events_sha256": sha256_file(path)}
 
 
 def _label_events(args: argparse.Namespace) -> int:
@@ -91,7 +103,24 @@ def _build_dataset(args: argparse.Namespace) -> int:
     print(f"build_id={result.build_id}")
     print(f"manifest={result.manifest_path}")
     print(
-        f"transcripts={result.transcript_count} labeled={result.labeled_count} "
+        f"text_events={result.text_event_count} labeled={result.labeled_count} "
+        f"rejected={result.rejected_count}"
+    )
+    return 0
+
+
+def _build_filing_dataset(args: argparse.Namespace) -> int:
+    result = build_filing_dataset(
+        filing_path=args.filings,
+        market_bar_path=args.market_bars,
+        output_dir=args.output_dir,
+        benchmark_symbol=args.benchmark,
+        calendar_name=args.calendar,
+    )
+    print(f"build_id={result.build_id}")
+    print(f"manifest={result.manifest_path}")
+    print(
+        f"text_events={result.text_event_count} labeled={result.labeled_count} "
         f"rejected={result.rejected_count}"
     )
     return 0
@@ -113,9 +142,7 @@ def _create_splits(args: argparse.Namespace) -> int:
     manifest["dataset_audit"] = audit_research_examples(examples)
     manifest["inputs"] = {
         "labeled_events_sha256": sha256_file(args.build_dir / "labeled_events.jsonl"),
-        "normalized_transcripts_sha256": sha256_file(
-            args.build_dir / "transcripts.normalized.jsonl"
-        ),
+        **_normalized_text_input(args.build_dir),
     }
     manifest["split_assignments_sha256"] = sha256_file(assignment_path)
     manifest_path = args.output_dir / "split_manifest.json"
@@ -127,17 +154,15 @@ def _create_splits(args: argparse.Namespace) -> int:
 
 
 def _audit_reference_data(args: argparse.Namespace) -> int:
-    transcripts = load_transcripts(args.build_dir / "transcripts.normalized.jsonl")
+    text_events = load_build_text_events(args.build_dir)
     report = audit_reference_data(
-        transcripts,
+        text_events,
         load_security_master(args.security_master),
         load_corporate_actions(args.corporate_actions),
     )
     report["inputs"] = {
         "corporate_actions_sha256": sha256_file(args.corporate_actions),
-        "normalized_transcripts_sha256": sha256_file(
-            args.build_dir / "transcripts.normalized.jsonl"
-        ),
+        **_normalized_text_input(args.build_dir),
         "security_master_sha256": sha256_file(args.security_master),
     }
     atomic_write_json(args.output, report)
@@ -177,6 +202,31 @@ def _verify_affordable_pilot(args: argparse.Namespace) -> int:
         f"{str(report['analyst_surprise_comparison_allowed']).lower()}"
     )
     print("modeling_allowed=false predictive_performance_claims_allowed=false")
+    return 0
+
+
+def _build_sec_filing_pilot(args: argparse.Namespace) -> int:
+    user_agent = os.environ.get("SEC_USER_AGENT")
+    if user_agent is None:
+        raise ValueError(
+            "SEC_USER_AGENT is required and must identify the project plus a contact email"
+        )
+    spec = load_sec_filing_pilot_spec(args.spec)
+    result = build_sec_filing_pilot(
+        spec,
+        output_dir=args.output_dir,
+        fetcher=SecFairAccessFetcher(user_agent),
+    )
+    coverage = json.loads(result.coverage_path.read_text(encoding="utf-8"))
+    print(f"manifest={result.manifest_path}")
+    print(
+        f"candidates={result.candidate_count} events={result.event_count} "
+        f"rejections={result.rejection_count}"
+    )
+    print(
+        f"audit_passed={str(coverage['acceptance']['audit_passed']).lower()} "
+        "modeling_allowed=false predictive_performance_claims_allowed=false"
+    )
     return 0
 
 
@@ -322,9 +372,7 @@ def _run_baselines(args: argparse.Namespace) -> int:
     )
     report["inputs"] = {
         "labeled_events_sha256": sha256_file(args.build_dir / "labeled_events.jsonl"),
-        "normalized_transcripts_sha256": sha256_file(
-            args.build_dir / "transcripts.normalized.jsonl"
-        ),
+        **_normalized_text_input(args.build_dir),
         "split_assignments_sha256": sha256_file(args.assignments),
     }
     if args.earnings_surprises is not None:
@@ -393,9 +441,7 @@ def _extract_finbert_features(args: argparse.Namespace) -> int:
         output_root=args.output_root,
         provenance={
             "labeled_events_sha256": sha256_file(args.build_dir / "labeled_events.jsonl"),
-            "normalized_transcripts_sha256": sha256_file(
-                args.build_dir / "transcripts.normalized.jsonl"
-            ),
+            **_normalized_text_input(args.build_dir),
         },
     )
     print(f"feature_dir={features.directory}")
@@ -654,9 +700,7 @@ def _benchmark_inference(args: argparse.Namespace) -> int:
         "finbert": finbert_report,
         "inputs": {
             "labeled_events_sha256": sha256_file(args.build_dir / "labeled_events.jsonl"),
-            "normalized_transcripts_sha256": sha256_file(
-                args.build_dir / "transcripts.normalized.jsonl"
-            ),
+            **_normalized_text_input(args.build_dir),
         },
     }
     if (args.model_dir is None) != (args.feature_dir is None):
@@ -692,7 +736,7 @@ def _benchmark_inference(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="earnings-call-analyzer",
-        description="Point-in-time earnings-call research tools",
+        description="Point-in-time financial-language research tools",
     )
     parser.add_argument("--verbose", action="store_true", help="enable informational logs")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -714,6 +758,17 @@ def build_parser() -> argparse.ArgumentParser:
     dataset.add_argument("--calendar", default="XNYS")
     dataset.add_argument("--output-dir", type=Path, required=True)
     dataset.set_defaults(handler=_build_dataset)
+
+    filing_dataset = subparsers.add_parser(
+        "build-filing-dataset",
+        help="archive, normalize, label, audit, and manifest SEC filing text",
+    )
+    filing_dataset.add_argument("--filings", type=Path, required=True)
+    filing_dataset.add_argument("--market-bars", type=Path, required=True)
+    filing_dataset.add_argument("--benchmark", default="SPY")
+    filing_dataset.add_argument("--calendar", default="XNYS")
+    filing_dataset.add_argument("--output-dir", type=Path, required=True)
+    filing_dataset.set_defaults(handler=_build_filing_dataset)
 
     splits = subparsers.add_parser(
         "create-splits", help="create explicit chronological and purged event assignments"
@@ -749,6 +804,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify_affordable.add_argument("--spec", type=Path, required=True)
     verify_affordable.set_defaults(handler=_verify_affordable_pilot)
+
+    sec_pilot = subparsers.add_parser(
+        "build-sec-filing-pilot",
+        help="download, normalize, and audit the fixed public SEC filing sample",
+    )
+    sec_pilot.add_argument("--spec", type=Path, required=True)
+    sec_pilot.add_argument("--output-dir", type=Path, required=True)
+    sec_pilot.set_defaults(handler=_build_sec_filing_pilot)
 
     pilot_audit = subparsers.add_parser(
         "audit-real-data-pilot",
@@ -857,7 +920,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     event_model = subparsers.add_parser(
         "run-event-model",
-        help="train and evaluate a small event classifier on frozen transcript features",
+        help="train and evaluate a small event classifier on frozen text features",
     )
     event_model.add_argument("--build-dir", type=Path, required=True)
     event_model.add_argument("--assignments", type=Path, required=True)

@@ -26,7 +26,7 @@ metric hashes. `run-baselines --study-lock ...` verifies those bytes and setting
 The lock is internal governance, not proof of external preregistration, and never enables an automated
 research claim.
 
-Baseline output also compares validation and test with training. Numeric PSI bins for transcript
+Baseline output also compares validation and test with training. Numeric PSI bins for document
 length and availability lag are learned only from training. Fiscal-quarter mix, direction balance,
 and unseen-company exposure are reported separately. These values describe deployment risk and data
 coverage; the report forbids using them for model selection, calibration, or threshold tuning.
@@ -36,7 +36,7 @@ error, maximum calibration error, and the difference between mean predicted prob
 observed positive rate. Empty bins remain explicit. These are final-set diagnostics; fitting another
 calibrator to the same outcomes is prohibited.
 
-Company-clustered intervals remain primary because repeat calls from one issuer are not independent.
+Company-clustered intervals remain primary because repeated filings from one issuer are not independent.
 As a secondary sensitivity, the report resamples UTC calendar quarters to expose dependence on common
 market regimes. The same alternative clustering is applied to the paired combined-versus-surprise
 loss difference. If the interval contains fewer than two calendar quarters, the report marks the
@@ -80,7 +80,7 @@ diagnostics, not proof that a component is useful; real conclusions require a fr
 dataset and appropriate uncertainty analysis.
 
 The error report contains confidence-ranked mistakes and slices by availability year, fiscal
-quarter, availability lag, token length, and chunk count. It deliberately excludes transcript text.
+quarter, availability lag, token length, and chunk count. It deliberately excludes source text.
 
 ## Proxy simulation contract
 

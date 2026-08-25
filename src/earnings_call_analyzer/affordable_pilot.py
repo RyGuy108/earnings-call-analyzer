@@ -9,18 +9,23 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-AFFORDABLE_PILOT_SCHEMA_VERSION = "1"
+AFFORDABLE_PILOT_SCHEMA_VERSION = "2"
 _ROLES = frozenset(
-    {"analyst_surprises", "filing_fundamentals", "market_prices", "transcripts"}
+    {"analyst_surprises", "filing_fundamentals", "language_documents", "market_prices"}
 )
 _SEMANTICS_BY_ROLE = {
     "analyst_surprises": "analyst_consensus_surprise",
     "filing_fundamentals": "reported_fundamental_change",
+    "language_documents": "sec_periodic_filing_text",
     "market_prices": "adjusted_daily_bars",
-    "transcripts": "transcript_text",
 }
 _CURRENT_OPERATIONS = frozenset(
-    {"documentation_audit", "schema_validation", "synthetic_adapter_testing"}
+    {
+        "documentation_audit",
+        "public_sec_ingestion",
+        "schema_validation",
+        "synthetic_adapter_testing",
+    }
 )
 
 
@@ -96,7 +101,7 @@ class AffordablePilotSpec:
             raise ValueError("affordable pilot requires exactly one component for each role")
         if self.current_allowed_operations != _CURRENT_OPERATIONS:
             raise ValueError(
-                "affordable pilot currently permits only offline development operations"
+                "affordable pilot operations do not match the approved public-data boundary"
             )
         if self.live_commercial_ingestion_allowed:
             raise ValueError("affordable pilot cannot enable live commercial ingestion yet")
@@ -117,12 +122,16 @@ class AffordablePilotSpec:
             is not ComponentStatus.APPROVED_PUBLIC_SOURCE
         ):
             raise ValueError("SEC filing fundamentals must be recorded as a public source")
-        for role in ("market_prices", "transcripts"):
-            if (
-                by_role[role].status
-                is not ComponentStatus.PENDING_WRITTEN_CONFIRMATION
-            ):
-                raise ValueError(f"{role} must remain pending written confirmation")
+        if (
+            by_role["language_documents"].status
+            is not ComponentStatus.APPROVED_PUBLIC_SOURCE
+        ):
+            raise ValueError("SEC filing text must be recorded as a public source")
+        if (
+            by_role["market_prices"].status
+            is not ComponentStatus.PENDING_WRITTEN_CONFIRMATION
+        ):
+            raise ValueError("market_prices must remain pending written confirmation")
 
     def governance_report(self) -> dict[str, Any]:
         return {

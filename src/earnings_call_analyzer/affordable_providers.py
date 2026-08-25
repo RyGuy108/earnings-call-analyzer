@@ -394,7 +394,16 @@ class SecCompanySubmissions:
     filings: tuple[SecFilingMetadata, ...]
 
 
-def parse_sec_submissions_recent(payload: Mapping[str, object]) -> SecCompanySubmissions:
+def parse_sec_submissions_recent(
+    payload: Mapping[str, object],
+    *,
+    accepted_forms: frozenset[str] | None = None,
+) -> SecCompanySubmissions:
+    if accepted_forms is not None and (
+        not accepted_forms
+        or any(not isinstance(form, str) or not form for form in accepted_forms)
+    ):
+        raise ValueError("accepted_forms must contain non-empty strings")
     company_id = _normalized_cik(_field(payload, "cik", "response"), "response.cik")
     tickers = _array(_field(payload, "tickers", "response"), "response.tickers")
     exchanges = _array(_field(payload, "exchanges", "response"), "response.exchanges")
@@ -454,6 +463,9 @@ def parse_sec_submissions_recent(payload: Mapping[str, object]) -> SecCompanySub
         if accession in seen_accessions:
             raise VendorContractError(f"duplicate SEC accession {accession!r}")
         seen_accessions.add(accession)
+        form_type = _string(fields["form"][index], f"{path}.form")
+        if accepted_forms is not None and form_type not in accepted_forms:
+            continue
         parsed_filings.append(
             SecFilingMetadata(
                 company_id=company_id,
@@ -463,7 +475,7 @@ def parse_sec_submissions_recent(payload: Mapping[str, object]) -> SecCompanySub
                 accepted_at=_timestamp(
                     fields["acceptanceDateTime"][index], f"{path}.acceptanceDateTime"
                 ),
-                form_type=_string(fields["form"][index], f"{path}.form"),
+                form_type=form_type,
                 primary_document=_string(
                     fields["primaryDocument"][index], f"{path}.primaryDocument"
                 ),

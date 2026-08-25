@@ -78,13 +78,13 @@ def test_feature_store_is_content_addressed_verified_and_reused(tmp_path: Path) 
         documents,
         encoder,
         output_root=tmp_path,
-        provenance={"normalized_transcripts_sha256": "a" * 64},
+        provenance={"normalized_text_events_sha256": "a" * 64},
     )
     second = build_frozen_feature_set(
         documents,
         encoder,
         output_root=tmp_path,
-        provenance={"normalized_transcripts_sha256": "a" * 64},
+        provenance={"normalized_text_events_sha256": "a" * 64},
     )
 
     assert encoder.calls == 2

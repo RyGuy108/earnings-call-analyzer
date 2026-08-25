@@ -414,7 +414,7 @@ def run_baseline_experiment(
         ),
         "non_text_control": (
             {
-                "availability_policy": "available_at_not_after_transcript_feature_cutoff",
+                "availability_policy": "available_at_not_after_text_feature_cutoff",
                 "complete_case_policy": "required_for_every_event_no_imputation",
                 "enabled": True,
                 "standardization_definition": next(

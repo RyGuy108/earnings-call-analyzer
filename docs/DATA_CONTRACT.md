@@ -3,9 +3,37 @@
 The pipeline treats timestamps and provenance as correctness-critical data. A record that cannot
 satisfy this contract is rejected or quarantined; it is never silently repaired.
 
-## Transcript event schema
+## SEC filing event schema
 
-The initial interchange format is UTF-8 JSON Lines with one complete event per line.
+The selected public source uses UTF-8 JSON Lines with one complete primary document per row.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `schema_version` | string | yes | Exact filing-text schema version |
+| `event_id` | string | yes | `sec:{CIK}:{accession}` |
+| `company_id` | string | yes | Zero-padded ten-digit CIK |
+| `ticker` | string | yes | Uppercase current sampled-market symbol |
+| `fiscal_year` | integer | yes | Inline-XBRL `DocumentFiscalYearFocus` |
+| `fiscal_quarter` | integer | yes | Q1–Q3 or annual report mapped to Q4 |
+| `form_type` | string | yes | Exact `10-Q` or `10-K` in the pilot |
+| `period_end` | date | yes | SEC submissions report date |
+| `accepted_at` | timestamp | yes | EDGAR acceptance timestamp |
+| `available_at` | timestamp | yes | Acceptance plus the declared 300-second buffer |
+| `retrieved_at` | timestamp | yes | Time these exact bytes were retrieved |
+| `source_uri` | string | yes | HTTPS SEC Archives primary-document URL |
+| `revision` | string | yes | SHA-256 of exact primary-document bytes |
+| `text` | string | yes | Normalized visible text, at least 5,000 characters |
+
+Filing invariants require submissions and Inline-XBRL form metadata to agree, timestamps to satisfy
+`accepted_at < available_at <= retrieved_at`, source URLs to remain on SEC Archives, and event IDs
+plus company/fiscal periods to be unique. Scripts, styles, headers, and hidden facts are excluded from
+visible text. Hidden DEI facts are extracted separately for validation. Rejections are recorded; no
+form, year, or period is guessed.
+
+## Transcript event schema (supported alternative)
+
+The original interchange format remains available for legally licensed call data, but it is not the
+selected public pilot source.
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
@@ -70,7 +98,7 @@ The first interchange format is UTF-8 CSV.
 ## Point-in-time label contract
 
 The eligible session is the earliest stock session for which `open_at >= available_at`. This rule
-means a transcript published after a session opens cannot be traded at that session's open.
+means text available after a session opens cannot be traded at that session's open.
 
 The benchmark must have a bar for the same session. If no eligible stock bar or matching benchmark
 bar exists, the event is rejected from the labeled dataset with a machine-readable reason.
@@ -80,11 +108,11 @@ and close timestamps, including holidays and early closes. The label record stor
 `label_started_at` for the exact eligible open and `label_ended_at` for the close, so overlapping
 positions can be detected and split logic can purge outcomes that cross later research intervals.
 
-The labeled-event output contains identifiers, timestamps, source hashes, returns, and the label.
-Transcript text remains in the normalized transcript artifact and is joined by `event_id` so labels
-can be reviewed without unnecessarily copying licensed text.
+The labeled-event output contains identifiers, timestamps, `text_sha256`, returns, and the label.
+Source text remains in exactly one normalized filing or transcript artifact and is joined by
+`event_id`, so labels can be reviewed without copying text.
 
-## Split contract for later phases
+## Split contract
 
 - The unit of splitting is `event_id`, never a segment or token chunk.
 - Folds are ordered by `available_at`.
@@ -112,7 +140,7 @@ Wall-clock build time and current timestamps are intentionally excluded from det
 ## Study-lock contract
 
 A baseline study lock freezes the dataset build identifier; SHA-256 hashes of the dataset manifest,
-normalized transcripts, labels, split assignments, and earnings surprises; split counts; surprise
+normalized text events, labels, split assignments, and earnings surprises; split counts; surprise
 definition; baseline configuration; reference/candidate pair; and primary metric. The lock contains a
 hash of its canonical body. Execution verifies exact byte and configuration agreement before fitting.
 
@@ -149,7 +177,7 @@ license identifier, media type, and a credential-free source URI. Staging verifi
 archives bytes by SHA-256, and writes a deterministic provenance sidecar.
 
 Provider adapters do not construct labels or research examples. Their staged files must still pass
-the normal transcript, market, reference-data, or control parser.
+the normal text-event, market, reference-data, or control parser.
 
 ## Security-master contract
 
@@ -158,7 +186,7 @@ Security-master JSON Lines records contain `security_id`, `company_id`, `ticker`
 `available_at`, `source`, and `revision`. Resolution requires:
 
 - the record was effective on the event date;
-- the record itself was known by the transcript cutoff;
+- the record itself was known by the text-event cutoff;
 - the stable company ID and event ticker agree; and
 - the security type is `common_stock` for the primary universe.
 
@@ -177,7 +205,7 @@ contract, preventing accidental double adjustment.
 Each JSON Lines row contains one `event_id`, matching `company_id`, timezone-aware `available_at`,
 finite `standardized_surprise`, a precise `definition`, source/revision provenance, and optional
 actual EPS, consensus EPS, and estimate count. All modeling events must have exactly one record using
-the same definition, and every record must be available no later than the transcript feature cutoff.
+the same definition, and every record must be available no later than the text feature cutoff.
 The control experiment performs no imputation.
 
 ## SEC filing-fundamental control contract

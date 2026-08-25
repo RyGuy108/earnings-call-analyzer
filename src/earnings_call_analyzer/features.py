@@ -58,7 +58,7 @@ def tokenize(text: str) -> tuple[str, ...]:
 
 
 class FinancialLexiconTransformer(TransformerMixin, BaseEstimator):
-    """Extract normalized, interpretable counts from complete transcript text."""
+    """Extract normalized, interpretable counts from complete financial text."""
 
     def fit(
         self,

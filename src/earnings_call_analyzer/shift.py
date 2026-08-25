@@ -152,7 +152,7 @@ def temporal_shift_report(
                     (item.availability_lag_seconds for item in target),
                     requested_bins=requested_bins,
                 ),
-                "transcript_characters": population_stability_index(
+                "text_characters": population_stability_index(
                     (float(len(item.text)) for item in training),
                     (float(len(item.text)) for item in target),
                     requested_bins=requested_bins,

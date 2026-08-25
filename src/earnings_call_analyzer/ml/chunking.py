@@ -1,4 +1,4 @@
-"""Deterministic token windows for long earnings-call transcripts."""
+"""Deterministic token windows for long financial documents."""
 
 from __future__ import annotations
 

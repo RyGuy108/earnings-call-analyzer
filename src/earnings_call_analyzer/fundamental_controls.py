@@ -74,7 +74,7 @@ def _finite_number(value: object, field: str) -> float:
 
 @dataclass(frozen=True, slots=True)
 class FilingFundamentalControl:
-    """A filing-derived change known before an event's transcript cutoff.
+    """A filing-derived change known before an event's text cutoff.
 
     This record intentionally has no estimate or surprise field. It captures reported fundamentals,
     not the gap between reported results and a point-in-time analyst consensus.

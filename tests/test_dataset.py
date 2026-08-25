@@ -28,11 +28,11 @@ def test_checked_join_and_audit_preserve_point_in_time_fields() -> None:
     assert audit["survivorship_status"] == "not_available"
 
 
-def test_join_rejects_transcript_hash_mismatch() -> None:
+def test_join_rejects_text_hash_mismatch() -> None:
     transcripts = load_transcripts(FIXTURES / "transcripts.jsonl")
     bars = MarketBarIndex(load_market_bars(FIXTURES / "market_bars.csv"))
     record = labeled_event_to_dict(label_event(transcripts[0], bars))
-    record["transcript_sha256"] = "0" * 64
+    record["text_sha256"] = "0" * 64
 
     with pytest.raises(ValueError, match="hash mismatch"):
         join_research_examples(transcripts, [record])

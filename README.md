@@ -1,50 +1,40 @@
-# Earnings Call Analyzer
+# SEC Filing Language Analyzer
 
 [![CI](https://github.com/RyGuy108/earnings-call-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/RyGuy108/earnings-call-analyzer/actions/workflows/ci.yml)
 
-A leakage-aware research pipeline for testing whether earnings-call language helps predict a
-stock's post-call, market-adjusted direction.
+A point-in-time NLP research pipeline for testing whether 10-Q/10-K language helps predict a
+stock's next eligible session, market-adjusted direction.
 
-## What it does
+It downloads a deterministic SEC EDGAR sample, preserves acceptance times and revisions, validates
+and hashes every artifact, builds leakage-aware labels and temporal splits, evaluates classical and
+frozen-FinBERT models, and keeps prediction results separate from a cost-aware simulation.
 
-- Validates and archives transcript and market data using content hashes.
-- Stages provider artifacts and audits point-in-time security identity without storing credentials.
-- Validates NYSE sessions and aligns each transcript to the first eligible market open.
-- Labels the stock's open-to-close return relative to SPY for the same session.
-- Creates chronological, purged train/validation/test assignments.
-- Evaluates historical-prior, earnings-surprise, financial-lexicon, and TF-IDF baselines.
-- Measures incremental text value with paired company-cluster comparisons and generalization slices.
-- Freezes study inputs, verifies output hashes, and reports train-referenced temporal drift.
-- Catalogs verified runs in append-only SQLite and audits calibration and calendar-time sensitivity.
-- Extracts pinned frozen-FinBERT features and trains a small event-level PyTorch classifier.
-- Runs expanding-window ablations, error analysis, and a gated proxy-cost simulation.
-- Profiles and benchmarks numerically checked batched inference.
+The public coverage audit passed with 208 filings from 28 companies across eight calendar quarters.
+No predictive or profitability result is claimed: the real adjusted-price input still requires an
+authorized market-data account.
 
-The checked-in fixtures are synthetic. No empirical performance or profitability result is claimed.
-
-## Run locally
+## Run
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
 pytest
-earnings-call-analyzer build-dataset \
-  --transcripts tests/fixtures/transcripts.jsonl \
-  --market-bars tests/fixtures/market_bars.csv \
-  --output-dir outputs/fixture
+
+export SEC_USER_AGENT="Independent Student Research your-email@example.com"
+earnings-call-analyzer build-sec-filing-pilot \
+  --spec configs/sec_filing_pilot.json \
+  --output-dir outputs/sec-filing-pilot
 ```
 
-Install `.[dev,ml]` to use the optional FinBERT and PyTorch commands.
+Use `build-filing-dataset` after supplying adjusted daily bars in the documented CSV contract.
+Install `.[dev,ml]` for FinBERT and PyTorch commands.
 
 ## Documentation
 
 - [Project charter](docs/PROJECT_CHARTER.md)
 - [Data contract](docs/DATA_CONTRACT.md)
-- [Real-data pilot decision](docs/REAL_DATA_PILOT.md)
-- [Affordable data fallback](docs/AFFORDABLE_DATA_FALLBACK.md)
+- [SEC pilot results](docs/SEC_FILING_PILOT_RESULTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Modeling contract](docs/MODELING.md)
-- [Evaluation and simulation](docs/EVALUATION.md)
-- [Benchmarks](docs/BENCHMARKS.md)
+- [Modeling and evaluation](docs/MODELING.md)
 - [Interview guide](docs/INTERVIEW_GUIDE.md)

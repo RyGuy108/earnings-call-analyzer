@@ -6,7 +6,7 @@ The default encoder is `ProsusAI/finbert` at the immutable commit recorded by th
 evaluation/inference mode and every parameter has gradients disabled. PyTorch and Transformers are
 optional dependencies so the data pipeline and classical baselines do not inherit the model stack.
 
-Each transcript is tokenized once without special tokens. Content is placed into overlapping
+Each filing or transcript is tokenized once without special tokens. Content is placed into overlapping
 windows after reserving room for model-specific special tokens. The default maximum length is 512
 tokens with a 64-token overlap. Chunk embeddings use the first token of the final hidden layer;
 sentiment outputs are reordered to `negative, neutral, positive`. Both are averaged with weights
@@ -46,6 +46,6 @@ input provenance.
 ## Current evidence and limits
 
 Unit tests cover window boundaries, cache reuse, corruption detection, train-only preprocessing,
-temporal model selection, and checkpoint round trips. Synthetic fixtures validate software behavior
-only. They do not establish predictive value, economic value, or a performance improvement over the
-classical baselines.
+temporal model selection, and checkpoint round trips. The real SEC pilot establishes document
+coverage only. It does not establish predictive value, economic value, or improvement over the
+classical baselines because authorized real price labels have not been supplied.

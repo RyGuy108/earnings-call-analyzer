@@ -1,0 +1,18 @@
+{
+  "availability_buffer_seconds": 300,
+  "candidate_company_count": 50,
+  "end_date": "2025-12-31",
+  "forms": [
+    "10-K",
+    "10-Q"
+  ],
+  "minimum_calendar_quarters": 8,
+  "minimum_company_count": 20,
+  "minimum_text_characters": 5000,
+  "pilot_id": "sec-periodic-filings-2024-2025-v2",
+  "sampling_seed": 20240101,
+  "schema_version": "1",
+  "start_date": "2024-01-01",
+  "target_event_maximum": 300,
+  "target_event_minimum": 100
+}

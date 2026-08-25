@@ -2,160 +2,87 @@
 
 ## Design principles
 
-1. Timing correctness is part of the domain model, not a notebook convention.
-2. Raw provider bytes are immutable and content-addressed.
-3. Normalization and labeling are deterministic functions of versioned inputs.
-4. Transcript text, labels, modeling, and economic simulation remain separate.
-5. Provider-specific code stops at an adapter boundary.
-6. Optimization begins only after profiling a correct reference pipeline.
+1. Timing correctness is enforced in domain objects, not left to notebook convention.
+2. SEC filings and call transcripts are distinct event types behind a shared text-event boundary.
+3. Raw bytes are immutable and content-addressed; normalized outputs are deterministic.
+4. Acquisition, text normalization, market labeling, research, and simulation remain separate.
+5. Models never choose price bars, event cutoffs, or split dates.
+6. Optimization follows profiling and requires numerical parity plus measured latency.
 
-## Current pipeline
+## Pipeline
 
 ```text
-provider client ── request fingerprint ── immutable raw artifact + provenance sidecar
-                                              │
-                                    strict contract parsers
-                                              │
-             ┌────────────────────────────────┼───────────────────────────┐
-             ▼                                ▼                           ▼
- transcript JSONL                       market-bar CSV         security master + actions
-             │                                │                           │
-             └──── normalized text ── eligible-session labels      coverage audit
-                                      │                                  │
-                                      └──────── real-data evidence gate ─┘
-                                                       │
-                                               grouped + purged splits
-                                                       │
-               ┌───────────────────────┬───────────────┼──────────────────┐
-               ▼                       ▼               ▼                  ▼
-       historical prior         lexicon logit    TF-IDF logit    frozen FinBERT
-               ▲                                      │              │
- timely earnings surprise ── surprise logit ── TF-IDF + surprise    event-level features
-                                                                     │
-                                                             small PyTorch MLP
-               └──────────────────────────────┬──────────────────────┘
-                                              ▼
-                                validation-only calibration
-                                              │
-                               predictions + uncertainty intervals
-                                              │
-                         train-referenced shift diagnostics
-                                              │
-                              ┌───────────────┴────────────────┐
-                              ▼                                ▼
-                       slice/error analysis          gated proxy-cost simulation
-                              └───────────────┬────────────────┘
-                                              ▼
-                                  verified output manifests
-                                              │
-                                              ▼
-                                 append-only SQLite registry
+SEC ticker universe ── deterministic CIK hash sample
+                              │
+SEC submissions ── accession/form/acceptance validation
+                              │
+SEC primary documents ── visible text + inline-XBRL metadata
+                              │
+              immutable cache + filing JSONL + coverage audit
+                              │
+authorized adjusted bars ─────┤
+                              ▼
+                first eligible exchange session label
+                              │
+             grouped chronological purged assignments
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        ▼                     ▼                     ▼
+ historical/lexicon      TF-IDF logistic       frozen FinBERT
+        │                     │                     │
+        └─────────────────────┴────────────── small PyTorch MLP
+                              │
+               validation-only calibration + OOS metrics
+                              │
+        drift, slices, ablations, uncertainty, error analysis
+                              │
+           verified manifests + append-only experiment registry
+                              │
+                 separately gated proxy-cost simulation
 ```
 
-Synthetic fixtures exercise the same contracts expected of future provider adapters. Their outputs
-verify software behavior only and are not reported as empirical evidence.
+The SEC coverage audit stops before market labels and model fitting. This makes it structurally
+impossible for the public-data pilot to emit predictive performance.
 
 ## Module responsibilities
 
 | Module | Responsibility |
 | --- | --- |
-| `domain.py` | Immutable domain records and invariants |
+| `sec_ingestion.py` | Fair-access HTTP, bounded retry, verified cache, pilot orchestration |
+| `sec_filing_pilot.py` | Strict pilot spec, deterministic sample, coverage gates |
+| `sec_filings.py` | Visible HTML extraction, DEI metadata checks, filing event contract |
+| `text_events.py` | Honest shared boundary for filing and transcript text events |
+| `market_data.py` | Strict adjusted-bar CSV parsing and unique session keys |
 | `calendar.py` | Authoritative exchange sessions, holidays, and early closes |
-| `transcripts.py` | JSONL parsing and transcript normalization |
-| `market_data.py` | CSV parsing and unique market-bar index |
-| `providers.py` | Vendor-neutral requests and immutable raw-response staging |
-| `commercial_providers.py` | Injected HTTP boundary and strict Quartr/Intrinio page contracts |
-| `affordable_providers.py` | Strict Alpaca bars and accession-linked SEC filing/fact contracts |
-| `affordable_pilot.py` | Offline-only fallback governance and source-semantics gates |
-| `reference_data.py` | Effective/known-time security resolution and action coverage audits |
-| `controls.py` | Strict, event-aligned, availability-checked non-text controls |
-| `fundamental_controls.py` | Amendment-aware SEC controls kept distinct from analyst surprise |
-| `labels.py` | Point-in-time session selection and reference label calculation |
-| `dataset.py` | Checked transcript/label joins and research coverage audits |
-| `splits.py` | Explicit chronological boundaries, grouping, embargoes, and purging |
-| `features.py` | Interpretable reference financial-language features |
-| `baselines.py` | Prior, surprise, lexicon-logistic, and TF-IDF-logistic experiments |
-| `evaluation.py` | Metrics, paired cluster comparisons, and entity-generalization slices |
-| `shift.py` | Train-referenced numeric, categorical, and company-novelty drift diagnostics |
-| `study.py` | Self-hashed study locks and pre-fit input/configuration verification |
-| `artifacts.py` | Experiment completion manifests and artifact-integrity verification |
-| `registry.py` | Normalized append-only SQLite catalog and full lineage re-auditing |
-| `ml/chunking.py` | Deterministic overlapping token windows and aggregation weights |
-| `ml/finbert.py` | Pinned, inference-only FinBERT adapter |
-| `ml/feature_store.py` | Content-addressed frozen arrays and integrity checks |
-| `ml/model.py` | Train-only standardization, small PyTorch MLP, and safe checkpoints |
-| `ml/experiment.py` | Temporal model fitting, validation calibration, and test reporting |
-| `ml/walk_forward.py` | Explicit expanding folds, ablations, and out-of-fold aggregation |
-| `error_analysis.py` | Text-free confidence errors and deterministic slice summaries |
-| `simulation.py` | Frozen-prediction proxy costs, overlapping positions, and risk limits |
-| `benchmarking.py` | Alternating before/after latency measurement and numerical parity gates |
-| `storage.py` | Hashing, atomic deterministic writes, and raw artifact archival |
-| `pipeline.py` | Orchestration, rejection audit, and manifest creation |
-| `cli.py` | Reproducible command-line entry point and logging boundary |
+| `labels.py` | First-eligible-session alignment and abnormal-direction label |
+| `pipeline.py` | Transcript or filing dataset build, rejection audit, manifest commit |
+| `dataset.py` | Hash-checked text/label join and coverage diagnostics |
+| `splits.py` | Explicit chronological grouping, embargo, and outcome purging |
+| `baselines.py` | Prior, lexicon, TF-IDF, and optional non-text control models |
+| `ml/*` | Deterministic chunking, frozen FinBERT features, safe PyTorch model |
+| `evaluation.py` | Metrics, calibration, clustered uncertainty, generalization slices |
+| `shift.py` | Training-referenced temporal drift diagnostics |
+| `simulation.py` | Frozen-prediction position/risk/cost proxy simulation |
+| `artifacts.py` | Completion manifests and artifact-integrity verification |
+| `registry.py` | Append-only SQLite experiment lineage |
 
-## Boundary rules
+## Correctness boundaries
 
-A model does not choose price bars or split dates. Vectorizers and neural preprocessing fit on
-training data only; model selection and probability calibration use validation data only; and the
-test set is used only for final metrics. FinBERT is frozen during feature extraction, and all chunks
-from an event remain in one event-level row. A future simulator must consume frozen predictions
-rather than import training code. The current simulator uses disclosed basis-point proxies and is
-structurally unable to authorize an economic claim.
+- Historical filing availability is `accepted_at + 300 seconds`; it is not the report date.
+- Visible text excludes scripts, styles, Inline XBRL headers, and hidden facts. Required DEI facts are
+  read separately and must agree with submissions metadata.
+- Duplicate accessions, event IDs, company/fiscal periods, and market session keys fail or reject.
+- Missing eligible stock or benchmark bars reject an event; the pipeline never shifts to a later bar
+  merely to retain a sample.
+- Training-only preprocessing, validation-only selection/calibration, and final-test isolation are
+  enforced by workflow structure.
+- FinBERT remains frozen; token chunks are aggregated back to one event before splitting or modeling.
+- Simulator outputs are explicitly ineligible for an economic claim without quote/fill evidence.
 
-Provider adapters return raw bytes rather than domain objects. Security identity is resolved by both
-effective time and known time. Optional earnings surprises must cover every event and precede its
-feature cutoff; their scaler and classifier are fit on training data only.
-
-SEC filing controls are a separate type with no analyst-estimate field. They retain accepted and
-conservative available timestamps, reject late filings, and require one common metric definition for
-the complete comparison sample. They are never silently routed into the earnings-surprise baseline.
-
-The commercial boundary has no implicit network transport. It accepts an injected transport, applies
-bounded retry and pagination rules, and retains the exact successful page bytes with credential-free
-request provenance. Those bytes must be staged immutably before normalized records are accepted.
-Required vendor fields are type-checked while unknown additive fields are tolerated. Intrinio's
-reported earnings date, time, and release code are not treated as proof of when a surprise record was
-available; that cutoff still requires a separately documented point-in-time policy.
-
-Incremental text evaluation compares a combined text-plus-surprise model against surprise-only using
-the same company resamples for both losses. Generalization diagnostics separate test events from
-companies observed during training and genuinely unseen companies; an empty unseen slice is reported
-as unassessable.
-
-A study lock freezes exact inputs and baseline choices before a locked fit, but explicitly does not
-claim to prove when or by whom it was created. Shift bins come only from training; validation/test
-shift measurements are descriptive and cannot be used for model selection, calibration, or threshold
-tuning. Each experiment writes its output manifest last, making the manifest a completion marker whose
-listed hashes can be checked independently. Only verified manifests enter the SQLite registry. Registry
-tables normalize experiment, artifact, and input hashes; triggers block updates and deletes through the
-application database, and a later audit rechecks both SQL rows and current files.
-
-Fixed probability bins are declared in code before evaluation outcomes are summarized. Reliability
-tables are descriptive and never refit a calibrator on the same evaluation set. Company clustering
-remains the primary uncertainty design; UTC calendar-quarter clustering is an alternative sensitivity
-to common-time shocks and is withheld when fewer than two time clusters are present.
-
-## Failure model
-
-- Schema violations fail fast with the record and field identified.
-- Duplicate event IDs and duplicate market keys fail the build.
-- Missing eligible prices reject an individual event and appear in the audit.
-- Files are written to a temporary sibling and atomically replaced after success.
-- Existing content-addressed raw artifacts are verified before reuse.
-- Retryable provider failures are bounded; cursor loops, duplicate records, and cross-page identity
-  changes fail ingestion.
-- Study execution fails before fitting if a locked input or baseline setting differs.
-- Experiment verification fails on manifest tampering, missing outputs, path traversal, or changed
-  artifact bytes.
-- Registry registration fails before database creation if artifact verification fails; later mutation
-  attempts fail through append-only triggers.
-- Secrets are accepted only through future environment/configuration boundaries and never written to
-  manifests or source URIs.
-
-## Reproducibility
+## Reproducibility and failure model
 
 Canonical JSON uses sorted keys, stable separators, UTF-8, and one trailing newline per record.
-Inputs and outputs are SHA-256 hashed. Deterministic manifests exclude the wall clock. Given the same
-pipeline version, configuration, and source bytes, the build products are byte-for-byte identical.
-Benchmark reports additionally record the runtime environment and latency distribution; these are
-expected to vary by machine.
+Inputs, cache entries, normalized files, model outputs, and manifests are SHA-256 checked. Cache reuse
+verifies current bytes before returning them. Dataset and experiment manifests are written last as
+completion markers. Errors include the failing record or URL, retries are bounded, credentials are
+accepted only from environment boundaries, and secrets never enter source URIs or manifests.

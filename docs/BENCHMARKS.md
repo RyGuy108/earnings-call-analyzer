@@ -23,7 +23,7 @@ six PyTorch compute threads and eight interop threads. FinBERT batch size was ei
 
 The short-text result primarily measures removed per-forward overhead. The expanded workload averages
 700 tokens per document and shows that transformer compute dominates for longer text. It repeats
-synthetic sentences and is a stress test, not a substitute for a representative real-transcript
+synthetic sentences and is a stress test, not a substitute for a representative real-filing
 corpus. The MLP measurement is sub-millisecond and should not be extrapolated to larger systems.
 
 Raw reports are in `benchmarks/results/`; reproduction instructions are in `benchmarks/README.md`.

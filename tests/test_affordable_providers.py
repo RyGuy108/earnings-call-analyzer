@@ -229,6 +229,12 @@ def test_sec_parser_rejects_parallel_array_mismatch_and_unsafe_document() -> Non
     with pytest.raises(VendorContractError, match="safe file name"):
         parse_sec_submissions_recent(unsafe)
 
+    filtered = parse_sec_submissions_recent(
+        unsafe,
+        accepted_forms=frozenset({"10-K", "10-Q"}),
+    )
+    assert filtered.filings == ()
+
 
 def test_sec_join_rejects_unknown_accession_and_metadata_disagreement() -> None:
     submissions = parse_sec_submissions_recent(_submissions())

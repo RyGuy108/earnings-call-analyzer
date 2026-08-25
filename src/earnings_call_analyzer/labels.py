@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
 from collections.abc import Iterable
 from datetime import date
 from typing import Any
 
 from earnings_call_analyzer.calendar import ExchangeSessionCalendar
-from earnings_call_analyzer.domain import LabeledEvent, MarketBar, TranscriptEvent, format_timestamp
-from earnings_call_analyzer.transcripts import canonical_json, transcript_to_dict
+from earnings_call_analyzer.domain import LabeledEvent, MarketBar, format_timestamp
+from earnings_call_analyzer.text_events import TextEvent, text_event_sha256
 
 
 class LabelUnavailable(ValueError):
@@ -36,13 +35,8 @@ class MarketBarIndex:
         return self._by_key.get((symbol, session_date))
 
 
-def transcript_sha256(event: TranscriptEvent) -> str:
-    payload = canonical_json(transcript_to_dict(event)).encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
-
-
 def labeled_event_to_dict(event: LabeledEvent) -> dict[str, Any]:
-    """Return a stable interchange representation without transcript text."""
+    """Return a stable interchange representation without source text."""
 
     return {
         "abnormal_return": event.abnormal_return,
@@ -57,12 +51,12 @@ def labeled_event_to_dict(event: LabeledEvent) -> dict[str, Any]:
         "session_date": event.session_date.isoformat(),
         "stock_return": event.stock_return,
         "ticker": event.ticker,
-        "transcript_sha256": event.transcript_sha256,
+        "text_sha256": event.text_sha256,
     }
 
 
 def label_event(
-    event: TranscriptEvent,
+    event: TextEvent,
     bars: MarketBarIndex,
     *,
     benchmark_symbol: str = "SPY",
@@ -99,7 +93,7 @@ def label_event(
         session_date=stock_bar.session_date,
         label_started_at=stock_bar.open_at,
         label_ended_at=stock_bar.close_at,
-        transcript_sha256=transcript_sha256(event),
+        text_sha256=text_event_sha256(event),
         stock_return=stock_return,
         benchmark_symbol=benchmark_symbol,
         benchmark_return=benchmark_return,

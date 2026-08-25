@@ -2,13 +2,13 @@
   "analyst_surprise_comparison_allowed": false,
   "components": [
     {
-      "data_semantics": "transcript_text",
-      "documentation_url": "https://quartr.com/docs/api-reference/transcripts/list-transcripts",
-      "name": "Quartr API",
-      "rights_reference": "PENDING: bounded evaluation response and written rights",
-      "role": "transcripts",
-      "status": "pending_written_confirmation",
-      "terms_url": "https://quartr.com/terms-of-service"
+      "data_semantics": "sec_periodic_filing_text",
+      "documentation_url": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+      "name": "SEC EDGAR 10-Q and 10-K primary documents",
+      "rights_reference": "SEC public filing content is free to access and reuse; fair-access rules apply",
+      "role": "language_documents",
+      "status": "approved_public_source",
+      "terms_url": "https://www.sec.gov/about/webmaster-frequently-asked-questions"
     },
     {
       "data_semantics": "adjusted_daily_bars",
@@ -40,13 +40,14 @@
   ],
   "current_allowed_operations": [
     "documentation_audit",
+    "public_sec_ingestion",
     "schema_validation",
     "synthetic_adapter_testing"
   ],
   "live_commercial_ingestion_allowed": false,
   "modeling_allowed": false,
-  "pilot_id": "affordable-coverage-fallback-2024-2025",
+  "pilot_id": "public-sec-filing-fallback-2024-2025-v2",
   "predictive_performance_claims_allowed": false,
   "public_commercial_artifacts_allowed": false,
-  "schema_version": "1"
+  "schema_version": "2"
 }

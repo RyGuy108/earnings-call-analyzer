@@ -161,7 +161,7 @@ class FrozenFinBertEncoder:
         return token_ids, windows, weights
 
     def encode_many(self, texts: Sequence[str]) -> tuple[EncodedTranscript, ...]:
-        """Batch chunks across transcripts while preserving event-level aggregation."""
+        """Batch chunks across documents while preserving event-level aggregation."""
 
         if isinstance(texts, (str, bytes)) or not texts:
             raise ValueError("FinBERT batch input must be a non-empty text sequence")

@@ -129,7 +129,7 @@ def test_walk_forward_ablations_produce_unique_out_of_fold_predictions(tmp_path:
         result.predictions,
         config=ErrorAnalysisConfig(minimum_slice_size=1, maximum_error_records=5),
     )
-    assert analysis["transcript_text_included"] is False
+    assert analysis["source_text_included"] is False
     assert set(analysis["views"]) == {"full", "sentiment_only"}
     assert "token_count_quartile" in analysis["views"]["full"]["slices"]
 

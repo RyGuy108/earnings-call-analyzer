@@ -33,6 +33,10 @@ def test_example_records_the_closed_fallback_boundary() -> None:
     assert report["components"]["filing_fundamentals"]["data_semantics"] == (
         "reported_fundamental_change"
     )
+    assert report["components"]["language_documents"]["status"] == (
+        "approved_public_source"
+    )
+    assert "public_sec_ingestion" in report["current_allowed_operations"]
 
 
 def test_filing_fundamentals_cannot_be_labeled_analyst_surprise() -> None:

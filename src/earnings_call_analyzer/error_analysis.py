@@ -211,6 +211,6 @@ def build_error_analysis(
             "availability_lag_seconds": lag_thresholds,
             "token_count": token_thresholds,
         },
-        "transcript_text_included": False,
+        "source_text_included": False,
         "views": view_reports,
     }

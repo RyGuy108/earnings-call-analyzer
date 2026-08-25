@@ -127,6 +127,10 @@ class TranscriptEvent:
     def text(self) -> str:
         return "\n".join(segment.text for segment in self.segments)
 
+    @property
+    def event_reference_at(self) -> datetime:
+        return self.call_ended_at
+
 
 @dataclass(frozen=True, slots=True)
 class MarketBar:
@@ -160,7 +164,7 @@ class LabeledEvent:
     session_date: date
     label_started_at: datetime
     label_ended_at: datetime
-    transcript_sha256: str
+    text_sha256: str
     stock_return: float
     benchmark_symbol: str
     benchmark_return: float
@@ -180,8 +184,8 @@ class LabeledEvent:
                 "timestamps must satisfy feature_available_at <= label_started_at "
                 "< label_ended_at"
             )
-        if not re.fullmatch(r"[0-9a-f]{64}", self.transcript_sha256):
-            raise ValueError("transcript_sha256 must be a lowercase SHA-256 hex digest")
+        if not re.fullmatch(r"[0-9a-f]{64}", self.text_sha256):
+            raise ValueError("text_sha256 must be a lowercase SHA-256 hex digest")
         if self.direction not in {0, 1}:
             raise ValueError("direction must be binary")
         for field_name in ("stock_return", "benchmark_return", "abnormal_return"):

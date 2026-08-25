@@ -1,4 +1,4 @@
-"""Join normalized transcript text to point-in-time labels for research."""
+"""Join normalized text events to point-in-time labels for research."""
 
 from __future__ import annotations
 
@@ -11,9 +11,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from earnings_call_analyzer.domain import TranscriptEvent, parse_timestamp
-from earnings_call_analyzer.labels import transcript_sha256
-from earnings_call_analyzer.transcripts import load_transcripts
+from earnings_call_analyzer.domain import parse_timestamp
+from earnings_call_analyzer.text_events import (
+    TextEvent,
+    load_build_text_events,
+    text_event_sha256,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,16 +78,16 @@ def _read_label_records(path: Path) -> tuple[dict[str, Any], ...]:
 
 
 def join_research_examples(
-    transcripts: Iterable[TranscriptEvent],
+    text_events: Iterable[TextEvent],
     label_records: Iterable[Mapping[str, Any]],
 ) -> tuple[ResearchExample, ...]:
     """Perform a checked one-to-one join while preserving rejected unlabeled events."""
 
-    transcript_by_id: dict[str, TranscriptEvent] = {}
-    for event in transcripts:
-        if event.event_id in transcript_by_id:
-            raise ValueError(f"duplicate transcript event_id {event.event_id!r}")
-        transcript_by_id[event.event_id] = event
+    event_by_id: dict[str, TextEvent] = {}
+    for event in text_events:
+        if event.event_id in event_by_id:
+            raise ValueError(f"duplicate text event_id {event.event_id!r}")
+        event_by_id[event.event_id] = event
 
     examples: list[ResearchExample] = []
     seen_labels: set[str] = set()
@@ -96,11 +99,11 @@ def join_research_examples(
             raise ValueError(f"duplicate label event_id {event_id!r}")
         seen_labels.add(event_id)
         try:
-            event = transcript_by_id[event_id]
+            event = event_by_id[event_id]
         except KeyError as exc:
             raise ValueError(f"label references unknown event_id {event_id!r}") from exc
-        if record.get("transcript_sha256") != transcript_sha256(event):
-            raise ValueError(f"transcript hash mismatch for event_id {event_id!r}")
+        if record.get("text_sha256") != text_event_sha256(event):
+            raise ValueError(f"text hash mismatch for event_id {event_id!r}")
         if record.get("company_id") != event.company_id or record.get("ticker") != event.ticker:
             raise ValueError(f"identifier mismatch for event_id {event_id!r}")
         if "label_started_at" not in record:
@@ -130,16 +133,18 @@ def join_research_examples(
                 text=event.text,
                 direction=raw_direction,
                 abnormal_return=float(record["abnormal_return"]),
-                availability_lag_seconds=(event.available_at - event.call_ended_at).total_seconds(),
+                availability_lag_seconds=(
+                    event.available_at - event.event_reference_at
+                ).total_seconds(),
             )
         )
     return tuple(sorted(examples, key=lambda item: (item.feature_available_at, item.event_id)))
 
 
 def load_research_examples(build_dir: Path) -> tuple[ResearchExample, ...]:
-    transcripts = load_transcripts(build_dir / "transcripts.normalized.jsonl")
+    text_events = load_build_text_events(build_dir)
     labels = _read_label_records(build_dir / "labeled_events.jsonl")
-    return join_research_examples(transcripts, labels)
+    return join_research_examples(text_events, labels)
 
 
 def _quantile(values: list[float], probability: float) -> float | None:
@@ -183,7 +188,7 @@ def audit_research_examples(examples: Iterable[ResearchExample]) -> dict[str, An
             for ticker, company_ids in sorted(companies_by_ticker.items())
             if len(company_ids) > 1
         },
-        "transcript_characters": {
+        "text_characters": {
             "median": _quantile(text_lengths, 0.5),
             "p95": _quantile(text_lengths, 0.95),
         },

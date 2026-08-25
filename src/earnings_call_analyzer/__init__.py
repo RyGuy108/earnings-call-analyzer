@@ -1,4 +1,4 @@
-"""Point-in-time earnings-call research infrastructure."""
+"""Point-in-time financial-language research infrastructure."""
 
 from earnings_call_analyzer.domain import (
     LabeledEvent,
@@ -9,4 +9,4 @@ from earnings_call_analyzer.domain import (
 
 __all__ = ["LabeledEvent", "MarketBar", "TranscriptEvent", "TranscriptSegment"]
 
-__version__ = "0.9.0"
+__version__ = "1.0.0"
